@@ -1,0 +1,17 @@
+{
+  "name": "Rider Foods",
+  "short_name": "Rider Foods",
+  "description": "Delivery-partner app for managing offers, pickups, drop-offs, and earnings.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fffaf4",
+  "theme_color": "#fffaf4",
+  "icons": [
+    {
+      "src": "/rider-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
