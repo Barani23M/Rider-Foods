@@ -7,13 +7,22 @@ import DeliveriesScreen from "./screens/DeliveriesScreen";
 import EarningsScreen from "./screens/EarningsScreen";
 import ProfileScreen from "./screens/ProfileScreen";
 import AuthScreen from "./screens/AuthScreen";
-import KycScreen from "./screens/KycScreen";
+import AccountStatusScreen from "./screens/AccountStatusScreen";
 import CustomerPortal from "./screens/CustomerPortal";
 import AdminPortal from "./screens/AdminPortal";
 
 type JobsByFilter = Record<JobsFilter, PartnerJob[]>;
-type AuthStatus = "loading" | "signed-out" | "onboarding" | "signed-in";
-type AuthSession = { authenticated: boolean; kycComplete: boolean };
+type AuthStatus = "loading" | "signed-out" | "pending-verification" | "signed-in";
+type AuthAccount = {
+  id: string;
+  name: string;
+  phone: string;
+  role: "RIDER" | "CUSTOMER";
+  registrationStatus: "PENDING_VERIFICATION";
+  identityStatus: "NOT_STARTED";
+  createdAt: string;
+};
+type AuthSession = { authenticated: boolean; account: AuthAccount | null };
 
 const emptyJobs: JobsByFilter = { available: [], active: [], completed: [] };
 
@@ -21,6 +30,7 @@ function App() {
   const routerNavigate = useNavigate();
   const location = useLocation();
   const [authStatus, setAuthStatus] = useState<AuthStatus>("loading");
+  const [account, setAccount] = useState<AuthAccount | null>(null);
   const [profile, setProfile] = useState<RiderProfile | null>(null);
   const [jobs, setJobs] = useState<JobsByFilter>(emptyJobs);
   const [deliveryFilter, setDeliveryFilter] = useState<JobsFilter>("available");
@@ -82,9 +92,9 @@ function App() {
     let active = true;
     void api<AuthSession>("/api/auth/session").then((session) => {
       if (!active) return;
-      if (session.authenticated && session.kycComplete) setLoading(true);
-      setAuthStatus(session.authenticated ? (session.kycComplete ? "signed-in" : "onboarding") : "signed-out");
-      if (!session.authenticated || !session.kycComplete) setLoading(false);
+      setAccount(session.account);
+      setAuthStatus(session.authenticated ? "pending-verification" : "signed-out");
+      setLoading(false);
     }).catch((cause) => {
       if (!active) return;
       setError(cause instanceof Error ? cause.message : "Could not check your demo account.");
@@ -194,11 +204,8 @@ function App() {
     setLoading(true);
     try {
       const session = await api<AuthSession>("/api/auth/session");
-      if (session.authenticated && session.kycComplete) {
-        setDeliveryFilter("available");
-        routerNavigate("/home", { replace: true });
-      }
-      setAuthStatus(session.authenticated ? (session.kycComplete ? "signed-in" : "onboarding") : "signed-out");
+      setAccount(session.account);
+      setAuthStatus(session.authenticated ? "pending-verification" : "signed-out");
       setError("");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not check your demo account.");
@@ -214,6 +221,7 @@ function App() {
       await api("/api/auth/logout", { method: "POST" });
       requestRef.current++;
       setProfile(null);
+      setAccount(null);
       setJobs(emptyJobs);
       setAlertsEnabled(false);
       setCompactCards(false);
@@ -253,13 +261,10 @@ function App() {
       {error && <div className="auth-global-error" role="alert">{error}</div>}
     </>;
   }
-  if (authStatus === "onboarding") {
+  if (authStatus === "pending-verification") {
     return <>
-      <Routes>
-        <Route path="/onboarding" element={<KycScreen onComplete={restoreAuthSession} />} />
-        <Route path="*" element={<Navigate to="/onboarding" replace />} />
-      </Routes>
-      {error && <div className="auth-global-error" role="alert">{error}</div>}
+      {account && <AccountStatusScreen account={account} busy={busy === "logout"} error={error} onLogout={logout} />}
+      {!account && <div className="app-loading app-load-error"><span>!</span><strong>We couldn't load your account details.</strong><button type="button" onClick={() => { setLoading(true); void restoreAuthSession(); }}>Try again</button></div>}
     </>;
   }
 

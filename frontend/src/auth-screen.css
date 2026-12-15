@@ -718,3 +718,191 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+.account-status-page {
+  display: grid;
+  min-height: 100svh;
+  place-items: center;
+  padding: 32px 20px;
+  background:
+    radial-gradient(ellipse at 85% 4%, #e8eee61f 0, transparent 35%),
+    #f7f8f6;
+}
+
+.account-status-card {
+  width: min(100%, 520px);
+  padding: clamp(24px, 5vw, 42px);
+  border: 1px solid #e6ebe5;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 20px 70px #1f33260c;
+}
+
+.account-status-brand {
+  width: fit-content;
+  margin-bottom: 36px;
+  color: #1d2924;
+  font-size: 18px;
+}
+
+.account-status-icon {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  margin-bottom: 22px;
+  border-radius: 17px;
+  background: #edf4e9;
+  color: #2f7048;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.account-status-card > .section-kicker {
+  margin-bottom: 9px;
+  color: #607768;
+  font-size: 10px;
+  letter-spacing: 1.3px;
+}
+
+.account-status-card h1 {
+  margin: 0;
+  color: #1d2924;
+  font: 800 clamp(27px, 5vw, 34px)/1.15 Manrope, sans-serif;
+  letter-spacing: -1.2px;
+}
+
+.account-status-intro {
+  margin: 12px 0 23px;
+  color: #737d77;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.account-details {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 15px;
+  border: 1px solid #e8ece7;
+  border-radius: 12px;
+  background: #fafbf9;
+}
+
+.account-details > div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.account-details span {
+  color: #7d887f;
+  font-size: 10px;
+}
+
+.account-details strong {
+  overflow: hidden;
+  color: #26372d;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-verification-list {
+  display: grid;
+  gap: 0;
+  margin-top: 21px;
+}
+
+.account-verification-list > div {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 14px 0;
+  border-bottom: 1px solid #edf0ec;
+}
+
+.account-verification-icon {
+  display: grid;
+  width: 31px;
+  height: 31px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 10px;
+  background: #f0f3ee;
+  color: #536d59;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.account-verification-list > div > span:nth-child(2) {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+}
+
+.account-verification-list strong {
+  color: #303e34;
+  font-size: 12px;
+}
+
+.account-verification-list small {
+  color: #838d85;
+  font-size: 10px;
+}
+
+.account-pending-pill {
+  padding: 6px 8px;
+  border-radius: 20px;
+  background: #f6f1e4;
+  color: #886b35;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+}
+
+.account-status-note {
+  margin: 18px 0;
+  padding: 12px 13px;
+  border: 1px solid #e5ebe3;
+  border-radius: 10px;
+  background: #f4f7f2;
+  color: #6d7d70;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.account-signout-button {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 5px;
+  border: 1px solid #dfe6df;
+  border-radius: 10px;
+  background: #fff;
+  color: #345b3e;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.account-signout-button:hover:not(:disabled) {
+  background: #f6f8f4;
+}
+
+.account-signout-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+@media (max-width: 430px) {
+  .account-status-page {
+    padding: 18px 14px;
+  }
+
+  .account-details {
+    grid-template-columns: 1fr;
+  }
+
+  .account-status-brand {
+    margin-bottom: 28px;
+  }
+}

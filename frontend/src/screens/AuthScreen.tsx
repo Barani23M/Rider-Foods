@@ -13,57 +13,34 @@ export default function AuthScreen({ initialMode, onModeChange, onAuthenticated 
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [code, setCode] = useState("");
-  const [demoCode, setDemoCode] = useState("");
-  const [codeRequested, setCodeRequested] = useState(false);
+  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   function chooseMode(nextMode: AuthMode) {
     setMode(nextMode);
     onModeChange(nextMode);
-    setCode("");
-    setDemoCode("");
-    setCodeRequested(false);
     setError("");
   }
 
-  async function requestCode(event: FormEvent<HTMLFormElement>) {
+  async function submitCredentials(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
     setError("");
     try {
-      const result = await api<{ demoCode: string }>("/api/auth/request-code", {
+      await api(mode === "register" ? "/api/auth/register" : "/api/auth/login", {
         method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({
-          intent: mode,
-          phone,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
           ...(mode === "register" ? { name } : {}),
+          phone,
+          password,
+          role: "RIDER",
         }),
-      });
-      setDemoCode(result.demoCode);
-      setCodeRequested(true);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not request a demo verification code.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function verifyCode(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setBusy(true);
-    setError("");
-    try {
-      await api("/api/auth/verify-code", {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ intent: mode, phone, code }),
       });
       onAuthenticated();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not verify the demo code.");
+      setError(cause instanceof Error ? cause.message : "Could not authenticate your account.");
     } finally {
       setBusy(false);
     }
@@ -109,22 +86,20 @@ export default function AuthScreen({ initialMode, onModeChange, onAuthenticated 
           <div className="auth-mobile-brand">
             <span className="brand-mark">r.</span>
             <strong>Rider<span>Foods</span></strong>
-            <span className="auth-environment-tag">TEST ENVIRONMENT</span>
+            <span className="auth-environment-tag">RIDER ACCOUNT</span>
           </div>
           <div className="auth-environment-banner">
             <span className="auth-environment-icon">i</span>
-            <span><strong>Development environment</strong><small>Verification codes are for testing. No SMS or identity checks are active.</small></span>
+            <span><strong>Account security</strong><small>Sign in with a password. Phone verification is not active, so new accounts remain pending.</small></span>
           </div>
-          {!codeRequested ? (
-            <>
               <p className="section-kicker">{mode === "register" ? "START YOUR PARTNER PROFILE" : "RIDER PARTNER ACCESS"}</p>
               <h2>{mode === "register" ? "Ride with Rider Foods" : "Welcome back"}</h2>
-              <p className="auth-subtitle">{mode === "register" ? "Create your account to get your rider workspace set up." : "Enter your mobile number to continue to your rider workspace."}</p>
+              <p className="auth-subtitle">{mode === "register" ? "Create a secure account with your mobile number and password." : "Use the mobile number and password linked to your account."}</p>
               <div className="auth-mode-tabs" role="tablist" aria-label="Account access">
                 <button type="button" role="tab" aria-selected={mode === "register"} className={mode === "register" ? "selected" : ""} onClick={() => chooseMode("register")}>Create account</button>
                 <button type="button" role="tab" aria-selected={mode === "login"} className={mode === "login" ? "selected" : ""} onClick={() => chooseMode("login")}>Log in</button>
               </div>
-              <form className="auth-form" onSubmit={requestCode}>
+              <form className="auth-form" onSubmit={submitCredentials}>
                 {mode === "register" && (
                   <label>
                     <span>Full name</span>
@@ -135,32 +110,28 @@ export default function AuthScreen({ initialMode, onModeChange, onAuthenticated 
                   <span>Mobile number</span>
                   <div className="phone-input"><span className="auth-country-code">+91 <i /></span><input aria-label="Mobile number" autoComplete="tel-national" inputMode="tel" maxLength={15} required type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="Enter your 10-digit number" /></div>
                 </label>
-                <p className="auth-field-note">Use a test mobile number. A verification code will appear on screen; no text message is sent.</p>
-                {error && <p className="auth-error" role="alert">{error}</p>}
-                <button className="auth-primary-button" type="submit" disabled={busy}>{busy ? "Sending verification code…" : "Continue with mobile"}<span aria-hidden="true">→</span></button>
-              </form>
-              <div className="auth-security-note"><span>⌑</span><p>Your mobile number is used to continue this test flow. Don’t enter sensitive identity information.</p></div>
-            </>
-          ) : (
-            <>
-              <button className="auth-back-button" type="button" onClick={() => { setCodeRequested(false); setCode(""); setError(""); }}><span aria-hidden="true">←</span> Edit details</button>
-              <p className="section-kicker">STEP 2 OF 2 · MOBILE VERIFICATION</p>
-              <h2>Verify your number</h2>
-              <p className="auth-subtitle">Enter the 6-digit code for <strong>{phone}</strong>. In this development environment, the code is shown below instead of being sent by SMS.</p>
-              <div className="demo-code-box"><span>TEST VERIFICATION CODE</span><strong aria-label={`Test verification code ${demoCode}`}>{demoCode}</strong><small>This code is for local testing only.</small></div>
-              <form className="auth-form" onSubmit={verifyCode}>
                 <label>
-                  <span>6-digit code</span>
-                  <input className="auth-code-input" aria-label="6-digit verification code" autoComplete="one-time-code" inputMode="numeric" maxLength={6} pattern="[0-9]{6}" required value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="000000" />
+                  <span>Password</span>
+                  <input
+                    autoComplete={mode === "register" ? "new-password" : "current-password"}
+                    minLength={mode === "register" ? 10 : undefined}
+                    maxLength={72}
+                    required
+                    type="password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    placeholder={mode === "register" ? "At least 10 characters" : "Enter your password"}
+                  />
                 </label>
+                {mode === "register" && <p className="auth-field-note">Choose at least 10 characters. Your password is stored as a one-way hash.</p>}
                 {error && <p className="auth-error" role="alert">{error}</p>}
-                <button className="auth-primary-button" type="submit" disabled={busy}>{busy ? "Verifying number…" : "Verify and continue"}<span aria-hidden="true">→</span></button>
+                <button className="auth-primary-button" type="submit" disabled={busy}>
+                  {busy ? "Please wait…" : mode === "register" ? "Create account" : "Log in"}
+                  {!busy && <span aria-hidden="true">→</span>}
+                </button>
               </form>
-              <button className="auth-resend-button" type="button" disabled={busy} onClick={() => { setCodeRequested(false); setCode(""); }}>Use a different number</button>
-            </>
-          )}
         </div>
-        <p className="auth-privacy-note">Rider Foods Partner <span>·</span> Development build <span>·</span> Identity verification is not enabled</p>
+        <p className="auth-privacy-note">Rider Foods Partner <span>·</span> Secure password sign-in <span>·</span> Phone verification is pending</p>
       </section>
     </main>
   );
