@@ -26,6 +26,12 @@ public class ApiExceptionHandler {
             .body(new ApiError("invalid_credentials", exception.getMessage(), Map.of()));
     }
 
+    @ExceptionHandler(ApiException.class)
+    public ResponseEntity<ApiError> handleApiException(ApiException exception) {
+        return ResponseEntity.status(exception.getStatus())
+            .body(new ApiError("api_error", exception.getMessage(), Map.of()));
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiError> handleValidation(MethodArgumentNotValidException exception) {
         Map<String, String> fields = new LinkedHashMap<>();

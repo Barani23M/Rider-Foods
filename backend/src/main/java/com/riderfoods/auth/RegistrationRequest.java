@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Size;
 
 public record RegistrationRequest(
     @NotBlank(message = "Enter your full name.")
-    @Size(max = 80, message = "Name must be 80 characters or fewer.")
+    @Size(min = 2, max = 80, message = "Name must be between 2 and 80 characters.")
     String name,
     @NotBlank(message = "Enter a mobile number.")
     @Pattern(regexp = "^(?:\\+?91)?[6-9][0-9]{9}$", message = "Enter a valid 10-digit Indian mobile number.")

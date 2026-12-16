@@ -12,8 +12,8 @@ type Props = {
 export default function PartnerJobCard({ job, online, busy, onAction }: Props) {
   const [routeOpen, setRouteOpen] = useState(false);
   const completed = job.status === "DELIVERED";
-  const pickupMap = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(job.pickupAddress)}`;
-  const dropMap = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(job.dropAddress)}`;
+  const pickupMap = `https://www.openstreetmap.org/search?query=${encodeURIComponent(job.pickupAddress)}`;
+  const dropMap = `https://www.openstreetmap.org/search?query=${encodeURIComponent(job.dropAddress)}`;
   const statusLabel = {
     AVAILABLE: "NEW OFFER",
     ASSIGNED: "GO TO RESTAURANT",
@@ -26,7 +26,7 @@ export default function PartnerJobCard({ job, online, busy, onAction }: Props) {
     <article className={`job-card ${completed ? "completed-card" : ""}`}>
       <div className="job-main">
         <div className={`platform-logo ${job.platform.toLowerCase()}`} aria-hidden="true">
-          {job.platform === "Swiggy" ? "S" : "Z"}
+          {job.platform === "Rider Foods" ? "r." : job.platform === "Swiggy" ? "S" : "Z"}
         </div>
         <div className="job-title-block">
           <div className="job-title-line">

@@ -1,12 +1,13 @@
 import type { FormEvent } from "react";
+import LiveLocationMap from "../components/LiveLocationMap";
 
 type Account = {
   id: string;
   name: string;
   phone: string;
   role: "RIDER" | "CUSTOMER";
-  registrationStatus: "PENDING_VERIFICATION";
-  identityStatus: "NOT_STARTED";
+  registrationStatus: "PENDING_VERIFICATION" | "VERIFIED";
+  identityStatus: "NOT_STARTED" | "VERIFIED";
   createdAt: string;
 };
 
@@ -58,6 +59,8 @@ export default function AccountStatusScreen({ account, busy, error, onLogout }: 
         <div className="account-status-note">
           Rider Foods does not collect Aadhaar numbers or selfie data in this flow. Real verification must be completed through approved providers.
         </div>
+
+        {account.role === "RIDER" && <LiveLocationMap />}
 
         {error && <p className="auth-error" role="alert">{error}</p>}
         <form onSubmit={signOut}>

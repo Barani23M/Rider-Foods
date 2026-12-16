@@ -3,6 +3,7 @@ package com.riderfoods.auth;
 import jakarta.validation.Valid;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.http.HttpStatus;
@@ -46,8 +47,11 @@ public class RegistrationRestController {
     }
 
     @GetMapping("/session")
-    public AuthSessionResponse session(@CookieValue(name = "rider_foods_session", required = false) String token) {
-        return accountAuthService.currentSession(token);
+    public AuthSessionResponse session(
+        @CookieValue(name = "rider_foods_session", required = false) String token,
+        @Value("${app.local-otp.enabled:false}") boolean localOtpEnabled
+    ) {
+        return accountAuthService.currentSession(token, localOtpEnabled);
     }
 
     @PostMapping("/logout")

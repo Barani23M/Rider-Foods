@@ -1,5 +1,6 @@
 import { money } from "../api";
 import EmptyState from "../components/EmptyState";
+import LiveLocationMap from "../components/LiveLocationMap";
 import PartnerJobCard from "../components/PartnerJobCard";
 import type { DashboardTab, JobAction, PartnerJob, RiderProfile } from "../types";
 
@@ -8,6 +9,7 @@ type Props = {
   offers: PartnerJob[];
   activeJobs: PartnerJob[];
   busy: string;
+  localPreview: boolean;
   onToggleOnline: () => void;
   onJobAction: (job: PartnerJob, action: JobAction) => void;
   onNavigate: (tab: DashboardTab, filter?: "available" | "active") => void;
@@ -18,6 +20,7 @@ export default function DashboardScreen({
   offers,
   activeJobs,
   busy,
+  localPreview,
   onToggleOnline,
   onJobAction,
   onNavigate,
@@ -53,7 +56,11 @@ export default function DashboardScreen({
         </button>
       </section>
 
-      <div className="feed-notice"><span>ⓘ</span> Sample Swiggy & Zomato orders for the app preview. Platform accounts are not connected.</div>
+      <div className={`feed-notice ${localPreview ? "local-preview-notice" : ""}`}><span>ⓘ</span>
+        {localPreview
+          ? "LOCAL PREVIEW: Dummy OTP does not verify your phone or identity. Use Rider Foods customer orders only; no external platform account is connected."
+          : "Offers come from Rider Foods customer-app orders. External delivery-platform feeds are not connected."}
+      </div>
 
       <section className="stats-grid" aria-label="Today's performance">
         <article className="stat-card earnings-stat">
@@ -78,6 +85,8 @@ export default function DashboardScreen({
           <div className="stat-foot">You're building a great streak.</div>
         </article>
       </section>
+
+      <LiveLocationMap />
 
       <section className="dashboard-columns">
         <div className="screen-section">

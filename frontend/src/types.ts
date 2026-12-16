@@ -2,7 +2,7 @@ export type JobStatus = "AVAILABLE" | "ASSIGNED" | "PICKED_UP" | "DELIVERED" | "
 
 export type PartnerJob = {
   id: string;
-  platform: "Swiggy" | "Zomato";
+  platform: "Rider Foods" | "Swiggy" | "Zomato";
   restaurant: string;
   customer: string;
   pickupAddress: string;

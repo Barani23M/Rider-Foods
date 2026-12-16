@@ -16,46 +16,17 @@ import java.util.Map;
 import java.util.Properties;
 
 public final class RiderState {
-    private static final Path STATE_FILE = Path.of("data", "rider-state.properties");
+    private final Path stateFile;
     private final Map<String, PartnerJob> jobs = new LinkedHashMap<>();
-    private boolean online = true;
+    private boolean online;
 
     public RiderState() {
-        seedJobs();
-        load();
+        this(Path.of("data", "rider-state.properties"));
     }
 
-    private void seedJobs() {
-        add(new PartnerJob("RF-SW-10482", "Swiggy", "Third Wave Coffee", "Meera",
-            "12th Main, Indiranagar", "Defence Colony, Indiranagar", "2 items · coffee & sandwich", 2.4, 18, 92, "AVAILABLE"));
-        add(new PartnerJob("RF-ZM-88217", "Zomato", "Leon Grill", "Rahul",
-            "100 Feet Road, Indiranagar", "Domlur Layout, Bengaluru", "1 item · burger meal", 3.1, 23, 118, "AVAILABLE"));
-        add(new PartnerJob("RF-SW-10483", "Swiggy", "Asha Tiffins", "Ananya",
-            "CMH Road, Indiranagar", "HAL 2nd Stage, Bengaluru", "3 items · breakfast", 1.8, 16, 76, "AVAILABLE"));
-        add(new PartnerJob("RF-ZM-88218", "Zomato", "Truffles", "Vikram",
-            "12th Main, Indiranagar", "New Thippasandra", "2 items · burger and fries", 2.6, 20, 104, "AVAILABLE"));
-        add(new PartnerJob("RF-SW-10484", "Swiggy", "Nagarjuna", "Pooja",
-            "100 Feet Road, Indiranagar", "Jeevan Bima Nagar", "2 items · Andhra meals", 3.2, 24, 126, "AVAILABLE"));
-        add(new PartnerJob("RF-ZM-88219", "Zomato", "Rolls On Wheels", "Aditya",
-            "CMH Road, Indiranagar", "Kodihalli, Bengaluru", "1 item · paneer roll", 1.7, 14, 72, "AVAILABLE"));
-        add(new PartnerJob("RF-SW-10485", "Swiggy", "The Belgian Waffle Co.", "Nisha",
-            "Indiranagar 12th Main", "Domlur Layout", "2 items · waffles", 2.1, 17, 88, "AVAILABLE"));
-        add(new PartnerJob("RF-ZM-88220", "Zomato", "Truffles", "Sanjay",
-            "100 Feet Road, Indiranagar", "HAL 2nd Stage", "3 items · dinner combo", 3.8, 27, 139, "AVAILABLE"));
-        add(new PartnerJob("RF-SW-10486", "Swiggy", "Chaayos", "Divya",
-            "CMH Road, Indiranagar", "Stage 2, Indiranagar", "2 items · chai and snacks", 1.4, 13, 69, "AVAILABLE"));
-        add(new PartnerJob("RF-ZM-88221", "Zomato", "Smoor", "Arjun",
-            "Indiranagar 100 Feet Road", "Rustam Bagh, Bengaluru", "1 item · chocolate dessert", 4.1, 29, 148, "AVAILABLE"));
-        add(new PartnerJob("RF-SW-10487", "Swiggy", "FreshMenu", "Kavya",
-            "Indiranagar 12th Main", "Domlur, Bengaluru", "2 items · lunch bowls", 2.9, 21, 112, "AVAILABLE"));
-        add(new PartnerJob("RF-ZM-88222", "Zomato", "Polar Bear", "Ritesh",
-            "100 Feet Road, Indiranagar", "New Thippasandra", "2 items · ice cream", 3.4, 25, 121, "AVAILABLE"));
-        add(new PartnerJob("RF-ZM-88211", "Zomato", "Corner House", "Karthik",
-            "100 Feet Road, Indiranagar", "Stage 1, Indiranagar", "1 item · dessert", 2.0, 15, 85, "ASSIGNED"));
-        add(new PartnerJob("RF-SW-10477", "Swiggy", "Empire Restaurant", "Sana",
-            "Indiranagar 12th Main", "Jeevan Bima Nagar", "2 items · dinner", 3.6, 25, 125, "DELIVERED"));
-        add(new PartnerJob("RF-ZM-88202", "Zomato", "Milano Ice Cream", "Rohan",
-            "Indiranagar 100 Feet Road", "Domlur, Bengaluru", "1 item · ice cream", 2.7, 20, 160, "DELIVERED"));
+    RiderState(Path stateFile) {
+        this.stateFile = stateFile;
+        load();
     }
 
     private void add(PartnerJob job) {
@@ -63,17 +34,16 @@ public final class RiderState {
     }
 
     private synchronized void load() {
-        if (!Files.exists(STATE_FILE)) return;
+        if (!Files.exists(stateFile)) return;
         Properties saved = new Properties();
-        try (var input = Files.newInputStream(STATE_FILE)) {
+        try (var input = Files.newInputStream(stateFile)) {
             saved.load(input);
-            online = Boolean.parseBoolean(saved.getProperty("online", "true"));
             for (PartnerJob job : jobs.values()) {
                 String status = saved.getProperty("job." + job.getId());
                 if (status != null && isStatus(status)) job.setStatus(status);
             }
         } catch (IOException exception) {
-            throw new IllegalStateException("Could not read rider state from " + STATE_FILE, exception);
+            throw new IllegalStateException("Could not read rider state from " + stateFile, exception);
         }
     }
 
@@ -86,8 +56,8 @@ public final class RiderState {
                 deliveredToday++;
             }
         }
-        return "{\"name\":\"" + HttpSupport.escape(name) + "\",\"area\":\"Indiranagar, Bengaluru\",\"online\":" + online
-            + ",\"rating\":4.9,\"totalDeliveries\":126,\"earningsToday\":" + earnings
+        return "{\"name\":\"" + HttpSupport.escape(name) + "\",\"area\":\"Location not shared\",\"online\":" + online
+            + ",\"rating\":0,\"totalDeliveries\":" + deliveredToday + ",\"earningsToday\":" + earnings
             + ",\"deliveriesToday\":" + deliveredToday + "}";
     }
 
@@ -179,19 +149,18 @@ public final class RiderState {
 
     private void save() throws IOException {
         Properties saved = new Properties();
-        saved.setProperty("online", Boolean.toString(online));
         for (PartnerJob job : jobs.values()) {
             if (!"AVAILABLE".equals(job.getStatus())) saved.setProperty("job." + job.getId(), job.getStatus());
         }
-        Files.createDirectories(STATE_FILE.getParent());
-        Path temporary = STATE_FILE.resolveSibling(STATE_FILE.getFileName() + ".tmp");
+        Files.createDirectories(stateFile.getParent());
+        Path temporary = stateFile.resolveSibling(stateFile.getFileName() + ".tmp");
         try (var output = Files.newOutputStream(temporary)) {
-            saved.store(output, "Rider Foods demo rider state");
+            saved.store(output, "Rider Foods rider delivery state");
         }
         try {
-            Files.move(temporary, STATE_FILE, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            Files.move(temporary, stateFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } catch (AtomicMoveNotSupportedException exception) {
-            Files.move(temporary, STATE_FILE, StandardCopyOption.REPLACE_EXISTING);
+            Files.move(temporary, stateFile, StandardCopyOption.REPLACE_EXISTING);
         }
     }
 

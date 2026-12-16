@@ -31,12 +31,16 @@ public class AccountSession {
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
 
+    @Column(name = "local_preview", nullable = false)
+    private boolean localPreview;
+
     protected AccountSession() {}
 
-    public AccountSession(UserAccount account, String tokenHash, Instant expiresAt) {
+    public AccountSession(UserAccount account, String tokenHash, Instant expiresAt, boolean localPreview) {
         this.account = account;
         this.tokenHash = tokenHash;
         this.expiresAt = expiresAt;
+        this.localPreview = localPreview;
     }
 
     public UserAccount getAccount() {
@@ -45,5 +49,9 @@ public class AccountSession {
 
     public String getTokenHash() {
         return tokenHash;
+    }
+
+    public boolean isLocalPreview() {
+        return localPreview;
     }
 }

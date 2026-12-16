@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { api } from "./api";
+import { api, money } from "./api";
 import type { DashboardTab, JobAction, JobsFilter, PartnerJob, RiderProfile } from "./types";
 import DashboardScreen from "./screens/DashboardScreen";
 import DeliveriesScreen from "./screens/DeliveriesScreen";
@@ -18,19 +18,36 @@ type AuthAccount = {
   name: string;
   phone: string;
   role: "RIDER" | "CUSTOMER";
-  registrationStatus: "PENDING_VERIFICATION";
-  identityStatus: "NOT_STARTED";
+  registrationStatus: "PENDING_VERIFICATION" | "VERIFIED";
+  identityStatus: "NOT_STARTED" | "VERIFIED";
   createdAt: string;
 };
-type AuthSession = { authenticated: boolean; account: AuthAccount | null };
+type AuthSession = {
+  authenticated: boolean;
+  account: AuthAccount | null;
+  localPreview: boolean;
+  localOtpEnabled: boolean;
+};
 
 const emptyJobs: JobsByFilter = { available: [], active: [], completed: [] };
+
+function getAuthStatus(session: AuthSession): AuthStatus {
+  if (!session.authenticated) return "signed-out";
+  if (session.localPreview && session.account?.role === "RIDER") return "signed-in";
+  return session.account?.role === "RIDER" &&
+    session.account.registrationStatus === "VERIFIED" &&
+    session.account.identityStatus === "VERIFIED"
+    ? "signed-in"
+    : "pending-verification";
+}
 
 function App() {
   const routerNavigate = useNavigate();
   const location = useLocation();
   const [authStatus, setAuthStatus] = useState<AuthStatus>("loading");
   const [account, setAccount] = useState<AuthAccount | null>(null);
+  const [localPreview, setLocalPreview] = useState(false);
+  const [localOtpEnabled, setLocalOtpEnabled] = useState(false);
   const [profile, setProfile] = useState<RiderProfile | null>(null);
   const [jobs, setJobs] = useState<JobsByFilter>(emptyJobs);
   const [deliveryFilter, setDeliveryFilter] = useState<JobsFilter>("available");
@@ -38,6 +55,7 @@ function App() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [incomingOffer, setIncomingOffer] = useState<PartnerJob | null>(null);
   const [compactCards, setCompactCards] = useState(false);
   const [alertsEnabled, setAlertsEnabled] = useState(false);
   const [manualRefreshing, setManualRefreshing] = useState(false);
@@ -58,8 +76,14 @@ function App() {
         api<PartnerJob[]>("/api/rider/jobs?filter=active"),
         api<PartnerJob[]>("/api/rider/jobs?filter=completed"),
       ]);
-      if (requestId !== requestRef.current) return;
+      if (requestId !== requestRef.current) return null;
       const previousOfferIds = seenOffersRef.current;
+      const newOffers = previousOfferIds === null
+        ? (nextProfile.online ? available : [])
+        : (nextProfile.online ? available.filter((job) => !previousOfferIds.has(job.id)) : []);
+      if (newOffers.length) {
+        setIncomingOffer((current) => current ?? newOffers[0]);
+      }
       if (
         previousOfferIds &&
         nextProfile.online &&
@@ -67,10 +91,10 @@ function App() {
         typeof Notification !== "undefined" &&
         Notification.permission === "granted"
       ) {
-        const newOfferCount = available.filter((job) => !previousOfferIds.has(job.id)).length;
+        const newOfferCount = newOffers.length;
         if (newOfferCount > 0) {
-          new Notification("New Rider Foods delivery offers", {
-            body: `${newOfferCount} new demo ${newOfferCount === 1 ? "offer is" : "offers are"} available near ${nextProfile.area}.`,
+          new Notification("New Rider Foods delivery orders", {
+            body: `${newOfferCount} new ${newOfferCount === 1 ? "offer is" : "offers are"} available.`,
             icon: "/rider-icon.svg",
           });
         }
@@ -79,10 +103,12 @@ function App() {
       setProfile(nextProfile);
       setJobs({ available, active, completed });
       setError("");
+      return available;
     } catch (cause) {
       if (requestId === requestRef.current) {
         setError(cause instanceof Error ? cause.message : "Could not load your rider dashboard.");
       }
+      return null;
     } finally {
       if (requestId === requestRef.current) setLoading(false);
     }
@@ -93,11 +119,15 @@ function App() {
     void api<AuthSession>("/api/auth/session").then((session) => {
       if (!active) return;
       setAccount(session.account);
-      setAuthStatus(session.authenticated ? "pending-verification" : "signed-out");
+      setLocalPreview(session.localPreview);
+      setLocalOtpEnabled(session.localOtpEnabled);
+      setAuthStatus(getAuthStatus(session));
       setLoading(false);
     }).catch((cause) => {
       if (!active) return;
-      setError(cause instanceof Error ? cause.message : "Could not check your demo account.");
+      setError(cause instanceof Error ? cause.message : "Could not check your account.");
+      setLocalPreview(false);
+      setLocalOtpEnabled(false);
       setAuthStatus("signed-out");
       setLoading(false);
     });
@@ -109,7 +139,7 @@ function App() {
     void refresh();
     const intervalId = window.setInterval(() => {
       if (profileRef.current?.online) void refresh();
-    }, 20_000);
+    }, 10_000);
     return () => window.clearInterval(intervalId);
   }, [authStatus, refresh]);
 
@@ -180,7 +210,12 @@ function App() {
           body: new URLSearchParams({ status: action === "pickup" ? "PICKED_UP" : "DELIVERED" }),
         });
       }
-      await refresh();
+      const availableAfter = await refresh();
+      if (action === "accept" || action === "decline") {
+        setIncomingOffer((current) => current?.id === job.id
+          ? availableAfter?.find((offer) => offer.id !== job.id) ?? null
+          : current);
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "That delivery could not be updated.");
     } finally {
@@ -205,10 +240,14 @@ function App() {
     try {
       const session = await api<AuthSession>("/api/auth/session");
       setAccount(session.account);
-      setAuthStatus(session.authenticated ? "pending-verification" : "signed-out");
+      setLocalPreview(session.localPreview);
+      setLocalOtpEnabled(session.localOtpEnabled);
+      setAuthStatus(getAuthStatus(session));
       setError("");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not check your demo account.");
+      setError(cause instanceof Error ? cause.message : "Could not check your account.");
+      setLocalPreview(false);
+      setLocalOtpEnabled(false);
       setAuthStatus("signed-out");
     } finally {
       setLoading(false);
@@ -222,7 +261,9 @@ function App() {
       requestRef.current++;
       setProfile(null);
       setAccount(null);
+      setLocalPreview(false);
       setJobs(emptyJobs);
+      setIncomingOffer(null);
       setAlertsEnabled(false);
       setCompactCards(false);
       setError("");
@@ -249,13 +290,13 @@ function App() {
   }
 
   if (authStatus === "loading") {
-    return <div className="app-loading auth-loading"><span className="loading-spinner" /><strong>Checking your demo account…</strong><small>Connecting securely to Rider Foods</small></div>;
+    return <div className="app-loading auth-loading"><span className="loading-spinner" /><strong>Checking your account…</strong><small>Connecting securely to Rider Foods</small></div>;
   }
   if (authStatus === "signed-out") {
     return <>
       <Routes>
-        <Route path="/register" element={<AuthScreen initialMode="register" onModeChange={(mode) => routerNavigate(mode === "register" ? "/register" : "/login")} onAuthenticated={restoreAuthSession} />} />
-        <Route path="/login" element={<AuthScreen initialMode="login" onModeChange={(mode) => routerNavigate(mode === "register" ? "/register" : "/login")} onAuthenticated={restoreAuthSession} />} />
+        <Route path="/register" element={<AuthScreen initialMode="register" localOtpEnabled={localOtpEnabled} onModeChange={(mode) => routerNavigate(mode === "register" ? "/register" : "/login")} onAuthenticated={restoreAuthSession} />} />
+        <Route path="/login" element={<AuthScreen initialMode="login" localOtpEnabled={localOtpEnabled} onModeChange={(mode) => routerNavigate(mode === "register" ? "/register" : "/login")} onAuthenticated={restoreAuthSession} />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
       {error && <div className="auth-global-error" role="alert">{error}</div>}
@@ -277,7 +318,7 @@ function App() {
         </NavLink>
         <div className="topbar-center"><span className="location-symbol">⌖</span><span><small>YOUR DELIVERY ZONE</small><strong>{profile?.area ?? "Loading zone…"}</strong></span></div>
         <div className="topbar-right">
-          <span className="demo-pill"><i /> DEMO FEED</span>
+          <span className={`demo-pill ${localPreview ? "local-preview-pill" : ""}`}><i /> {localPreview ? "LOCAL PREVIEW" : "RIDER FOODS ORDERS"}</span>
           <NavLink className="ecosystem-link" to="/apps">Apps</NavLink>
           <button type="button" className={`refresh-button ${manualRefreshing ? "spinning" : ""}`} onClick={refreshNow} disabled={manualRefreshing} aria-label="Refresh delivery feed" title="Refresh delivery feed">↻</button>
           <button type="button" className="notification-button" onClick={() => setNotificationsOpen(true)} aria-label="Open notifications">
@@ -292,7 +333,7 @@ function App() {
       <main>
         {error && <div className="error-banner" role="alert"><span>{error}</span><button type="button" onClick={() => setError("")} aria-label="Dismiss error">×</button></div>}
         {loading && !profile ? (
-          <div className="app-loading"><span className="loading-spinner" /><strong>Getting your rider dashboard ready…</strong><small>Connecting to the demo delivery feed</small></div>
+          <div className="app-loading"><span className="loading-spinner" /><strong>Getting your rider dashboard ready…</strong><small>Connecting to Rider Foods order dispatch</small></div>
         ) : !profile ? (
           <div className="app-loading app-load-error"><span>!</span><strong>We couldn't load your rider dashboard.</strong><button type="button" onClick={() => { setLoading(true); void refresh(); }}>Try again</button></div>
         ) : (
@@ -303,6 +344,7 @@ function App() {
                 offers={currentOffers}
                 activeJobs={jobs.active}
                 busy={busy}
+                localPreview={localPreview}
                 onToggleOnline={changeAvailability}
                 onJobAction={jobAction}
                 onNavigate={navigate}
@@ -344,15 +386,36 @@ function App() {
               <div><p className="section-kicker">RIDER UPDATES</p><h2 id="notification-title">Notifications</h2></div>
               <button type="button" className="dialog-close" onClick={() => setNotificationsOpen(false)} aria-label="Close notifications">×</button>
             </div>
-            <div className="notifications-demo-note">Preview notifications from the local demo feed. Push alerts are not connected.</div>
+            <div className="notifications-demo-note">Updates from Rider Foods customer-app orders. Browser push alerts are optional.</div>
             {notificationJobs.length ? notificationJobs.map((job) => (
               <button type="button" className="notification-row" key={job.id} onClick={() => { setNotificationsOpen(false); navigate("orders", job.status === "AVAILABLE" ? "available" : "active"); }}>
-                <span className={`earning-platform ${job.platform.toLowerCase()}`}>{job.platform === "Swiggy" ? "S" : "Z"}</span>
+                <span className={`earning-platform ${job.platform.toLowerCase().replaceAll(" ", "-")}`}>{job.platform === "Rider Foods" ? "r." : job.platform === "Swiggy" ? "S" : "Z"}</span>
                 <div><strong>{job.status === "AVAILABLE" ? "New delivery offer" : "Delivery in progress"}</strong><small>{job.restaurant} · Order #{job.id.slice(-5)}</small></div>
                 <span className="notification-status">{job.status === "AVAILABLE" ? "NEW" : "ACTIVE"}</span>
               </button>
-            )) : <div className="notification-empty">No active order updates. Go online to see sample delivery offers.</div>}
+            )) : <div className="notification-empty">No active order updates. New customer-app orders appear here while you are online.</div>}
             <button type="button" className="notification-footer-button" onClick={() => { setNotificationsOpen(false); navigate("orders", "available"); }}>See delivery offers →</button>
+          </section>
+        </div>
+      )}
+      {incomingOffer && profile?.online && (
+        <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setIncomingOffer(null); }}>
+          <section className="incoming-offer-dialog" role="dialog" aria-modal="true" aria-labelledby="incoming-offer-title">
+            <div className="dialog-heading">
+              <div><p className="incoming-offer-eyebrow">NEW RIDER FOODS ORDER</p><h2 className="incoming-offer-title" id="incoming-offer-title">Delivery offer</h2></div>
+              <button type="button" className="dialog-close" onClick={() => setIncomingOffer(null)} aria-label="Dismiss delivery offer">×</button>
+            </div>
+            <p className="incoming-offer-restaurant">{incomingOffer.restaurant} · Order #{incomingOffer.id.slice(-5)}</p>
+            <div className="incoming-offer-route">
+              <div><span>PICK UP</span><strong>{incomingOffer.pickupAddress}</strong></div>
+              <div><span>DROP OFF · {incomingOffer.customer}</span><strong>{incomingOffer.dropAddress}</strong></div>
+            </div>
+            <div className="incoming-offer-meta"><span>{incomingOffer.distanceKm.toFixed(1)} km · about {incomingOffer.estimatedMinutes} min</span><strong>{money(incomingOffer.payout)}</strong></div>
+            <div className="incoming-offer-actions">
+              <button type="button" className="incoming-offer-skip" disabled={busy === incomingOffer.id} onClick={() => void jobAction(incomingOffer, "decline")}>Skip</button>
+              <button type="button" className="incoming-offer-accept" disabled={busy === incomingOffer.id} onClick={() => void jobAction(incomingOffer, "accept")}>{busy === incomingOffer.id ? "Please wait…" : "Accept delivery"}</button>
+            </div>
+            <button type="button" className="incoming-offer-dismiss" onClick={() => setIncomingOffer(null)}>Not now</button>
           </section>
         </div>
       )}
@@ -383,7 +446,7 @@ function PortalLanding() {
         <NavLink to="/home" className="portal-choice rider-choice"><span className="portal-choice-art">🛵</span><small>FOR THE DELIVERY CREW</small><h2>Rider partner</h2><p>Go online, review delivery offers, manage active jobs, and see earnings.</p><span className="portal-choice-link">Open rider app <b>→</b></span></NavLink>
         <NavLink to="/admin" className="portal-choice admin-choice"><span className="portal-choice-art">📊</span><small>FOR OPERATIONS</small><h2>Admin</h2><p>Monitor sample orders, manage restaurants, review riders, and browse reports.</p><span className="portal-choice-link">Manage operations <b>→</b></span></NavLink>
       </section>
-      <p className="portal-selector-foot">Prototype preview · sample data only · no live Swiggy/Zomato feeds or real payments</p>
+      <p className="portal-selector-foot">Rider Foods customer orders · third-party platform feeds require approved partner access</p>
     </main>
   );
 }

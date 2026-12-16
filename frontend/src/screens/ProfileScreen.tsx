@@ -28,7 +28,7 @@ export default function ProfileScreen({ profile, alertsEnabled, onAlertsChange, 
     <section className="screen-page">
       <div className="page-title-row">
         <div><p className="section-kicker">YOUR RIDER ACCOUNT</p><h1>Profile & settings</h1><p className="page-subtitle">Your partner details and app preferences.</p></div>
-        <span className="verified-badge">✓ Demo partner</span>
+        <span className="verified-badge">Partner profile</span>
       </div>
 
       <div className="profile-layout">
@@ -37,7 +37,7 @@ export default function ProfileScreen({ profile, alertsEnabled, onAlertsChange, 
             <div className="profile-card">
               <div className="profile-avatar">{profile.name.split(" ").map((part) => part[0]).join("").slice(0, 2)}</div>
               <div><p className="section-kicker">DELIVERY PARTNER</p><h2>{profile.name}</h2><span className="profile-rating">★ {profile.rating.toFixed(1)} <small>Rider rating</small></span></div>
-              <span className="verified-badge">✓ Active demo account</span>
+              <span className="verified-badge">Partner account</span>
             </div>
             <div className="profile-details">
               <div><span>Delivery zone</span><strong>{profile.area}</strong></div>
@@ -53,7 +53,7 @@ export default function ProfileScreen({ profile, alertsEnabled, onAlertsChange, 
             <Preference title="Browser offer alerts" description="Show a browser notification when new offers arrive while you're online." enabled={alertsEnabled} onChange={onAlertsChange} />
             <Preference title="Compact delivery cards" description="Use a tighter layout when scanning your list." enabled={compactCards} onChange={onCompactChange} />
             {compactCards && <p className="preference-confirmation">Compact preference enabled for this session. Delivery card layout is ready to use.</p>}
-            <button type="button" className="logout-action" onClick={onLogout}>Sign out of demo account</button>
+            <button type="button" className="logout-action" onClick={onLogout}>Sign out</button>
           </section>
         </div>
 

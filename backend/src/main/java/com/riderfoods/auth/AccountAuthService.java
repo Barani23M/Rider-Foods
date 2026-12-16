@@ -1,5 +1,6 @@
 package com.riderfoods.auth;
 
+import com.riderfoods.api.ApiException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpHeaders;
@@ -49,22 +50,57 @@ public class AccountAuthService {
         if (account == null || account.getPasswordHash() == null || !passwordMatches) {
             throw new InvalidCredentialsException();
         }
-        return createSession(account, servletRequest, response);
+        return createSession(account, servletRequest, response, false);
     }
 
     @Transactional
     public AccountAuthResponse register(RegistrationRequest request, HttpServletRequest servletRequest, HttpServletResponse response) {
         UserAccount account = accounts.findByPhoneAndRole(normalizePhone(request.phone()), request.role())
             .orElseThrow(() -> new IllegalStateException("The registered account could not be loaded."));
-        return createSession(account, servletRequest, response);
+        return createSession(account, servletRequest, response, false);
     }
 
     @Transactional(readOnly = true)
-    public AuthSessionResponse currentSession(String token) {
-        if (token == null || token.isBlank()) return AuthSessionResponse.signedOut();
+    public AuthSessionResponse currentSession(String token, boolean localOtpEnabled) {
+        if (token == null || token.isBlank()) return AuthSessionResponse.signedOut(localOtpEnabled);
         return sessions.findByTokenHashAndExpiresAtAfter(hashToken(token), Instant.now())
-            .map(session -> AuthSessionResponse.signedIn(session.getAccount()))
-            .orElseGet(AuthSessionResponse::signedOut);
+            .map(session -> AuthSessionResponse.signedIn(session.getAccount(), session.isLocalPreview(), localOtpEnabled))
+            .orElseGet(() -> AuthSessionResponse.signedOut(localOtpEnabled));
+    }
+
+    @Transactional(readOnly = true)
+    public void requireLocalOtpRider(String rawPhone) {
+        accounts.findByPhoneAndRole(normalizePhone(rawPhone), AccountRole.RIDER)
+            .orElseThrow(InvalidCredentialsException::new);
+    }
+
+    @Transactional
+    public AccountAuthResponse loginWithLocalOtp(
+        String rawPhone,
+        HttpServletRequest servletRequest,
+        HttpServletResponse response
+    ) {
+        UserAccount account = accounts.findByPhoneAndRole(normalizePhone(rawPhone), AccountRole.RIDER)
+            .orElseThrow(InvalidCredentialsException::new);
+        return createSession(account, servletRequest, response, true);
+    }
+
+    @Transactional(readOnly = true)
+    public AccountAuthResponse accountForSession(String token) {
+        if (token == null || token.isBlank()) {
+            throw new ApiException(401, "Please sign in to continue.");
+        }
+        return sessions.findByTokenHashAndExpiresAtAfter(hashToken(token), Instant.now())
+            .map(session -> AccountAuthResponse.from(session.getAccount()))
+            .orElseThrow(() -> new ApiException(401, "Please sign in to continue."));
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isLocalPreviewSession(String token) {
+        if (token == null || token.isBlank()) return false;
+        return sessions.findByTokenHashAndExpiresAtAfter(hashToken(token), Instant.now())
+            .map(AccountSession::isLocalPreview)
+            .orElse(false);
     }
 
     @Transactional
@@ -78,13 +114,14 @@ public class AccountAuthService {
     private AccountAuthResponse createSession(
         UserAccount account,
         HttpServletRequest request,
-        HttpServletResponse response
+        HttpServletResponse response,
+        boolean localPreview
     ) {
         byte[] tokenBytes = new byte[32];
         secureRandom.nextBytes(tokenBytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(tokenBytes);
         Instant expiresAt = Instant.now().plus(SESSION_LIFETIME);
-        sessions.save(new AccountSession(account, hashToken(token), expiresAt));
+        sessions.save(new AccountSession(account, hashToken(token), expiresAt, localPreview));
         response.addHeader(HttpHeaders.SET_COOKIE, sessionCookie(token, request, SESSION_LIFETIME).toString());
         return AccountAuthResponse.from(account);
     }

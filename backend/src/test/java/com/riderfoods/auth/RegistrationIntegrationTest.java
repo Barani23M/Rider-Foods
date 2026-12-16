@@ -149,9 +149,41 @@ class RegistrationIntegrationTest {
     }
 
     @Test
+    void riderApisUsePersistedSessionAndBlockUnverifiedAccounts() throws Exception {
+        mockMvc.perform(get("/api/rider/profile"))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.message", is("Please sign in to continue.")));
+
+        MockHttpServletResponse registrationResponse = mockMvc.perform(post("/api/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"name":"Pending Rider","phone":"9876543215","password":"correct-horse-battery","role":"RIDER"}
+                    """))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse();
+        jakarta.servlet.http.Cookie sessionCookie = registrationResponse.getCookie("rider_foods_session");
+        org.junit.jupiter.api.Assertions.assertNotNull(sessionCookie);
+
+        mockMvc.perform(get("/api/rider/profile").cookie(sessionCookie))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.message", containsString("verification")));
+    }
+
+    @Test
     void legacyApiRoutesStillUseTheSpringServletBridge() throws Exception {
         mockMvc.perform(get("/api/health"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.status", is("ok")));
+
+        mockMvc.perform(post("/api/auth/request-code"))
+            .andExpect(status().isNotFound());
+
+        mockMvc.perform(post("/api/auth/local-otp/request-code")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"phone":"9876543210"}
+                    """))
+            .andExpect(status().isNotFound());
     }
 }

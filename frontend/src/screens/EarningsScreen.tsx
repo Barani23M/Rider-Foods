@@ -66,7 +66,7 @@ export default function EarningsScreen({ profile, completedJobs, loading, onShow
           <div className="earnings-list">
             {completedJobs.map((job) => (
               <article className="earning-row" key={job.id}>
-                <span className={`earning-platform ${job.platform.toLowerCase()}`}>{job.platform === "Swiggy" ? "S" : "Z"}</span>
+                <span className={`earning-platform ${job.platform.toLowerCase().replaceAll(" ", "-")}`}>{job.platform === "Rider Foods" ? "r." : job.platform === "Swiggy" ? "S" : "Z"}</span>
                 <div className="earning-order"><strong>{job.restaurant}</strong><small>{job.platform} · Order #{job.id.slice(-5)} · {job.distanceKm.toFixed(1)} km</small></div>
                 <span className="earned-pill">Earned</span><strong className="earning-amount">+{money(job.payout)}</strong>
               </article>

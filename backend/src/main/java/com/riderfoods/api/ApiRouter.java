@@ -1,6 +1,5 @@
 package com.riderfoods.api;
 
-import com.riderfoods.auth.AuthController;
 import com.riderfoods.auth.AuthService;
 import com.riderfoods.jobs.JobController;
 import com.riderfoods.marketplace.MarketplaceController;
@@ -12,15 +11,16 @@ import com.sun.net.httpserver.HttpHandler;
 import java.io.IOException;
 
 public final class ApiRouter implements HttpHandler {
-    private final AuthController authController;
     private final RiderController riderController;
     private final JobController jobController;
     private final MarketplaceController marketplaceController;
 
     public ApiRouter() {
+        this(new RiderState());
+    }
+
+    public ApiRouter(RiderState riderState) {
         AuthService authService = new AuthService();
-        RiderState riderState = new RiderState();
-        authController = new AuthController(authService);
         riderController = new RiderController(authService, riderState);
         jobController = new JobController(authService, riderState);
         marketplaceController = new MarketplaceController(riderState);
@@ -33,8 +33,6 @@ public final class ApiRouter implements HttpHandler {
             String method = exchange.getRequestMethod();
             if ("GET".equals(method) && "/api/health".equals(path)) {
                 HttpSupport.send(exchange, 200, "{\"status\":\"ok\",\"mode\":\"demo\"}");
-            } else if (authController.handle(exchange, method, path)) {
-                return;
             } else if (riderController.handle(exchange, method, path)) {
                 return;
             } else if (jobController.handle(exchange, method, path)) {
