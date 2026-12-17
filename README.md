@@ -1,3 +1,4 @@
+# Rider-Foods
 # Rider Foods
 
 Rider Foods is a rider-partner application. The responsive React web app opens directly into rider registration, sign-in, and delivery tools; it does not show customer/admin app choices. The Java API uses Spring Boot with MySQL persistence.
