@@ -31,7 +31,6 @@ const emptyJobs: JobsByFilter = { available: [], active: [], completed: [] };
 
 function getAuthStatus(session: AuthSession): AuthStatus {
   if (!session.authenticated) return "signed-out";
-  if (session.localPreview && session.account?.role === "RIDER") return "signed-in";
   return session.account?.role === "RIDER" &&
     session.account.registrationStatus === "VERIFIED" &&
     session.account.identityStatus === "VERIFIED"
@@ -274,6 +273,11 @@ function App() {
     }
   }
 
+  function openLocalPreview() {
+    setAuthStatus("signed-in");
+    routerNavigate("/home", { replace: true });
+  }
+
   const currentOffers = profile?.online ? jobs.available : [];
   const notificationJobs = [...jobs.active, ...currentOffers].slice(0, 4);
 
@@ -292,7 +296,14 @@ function App() {
   }
   if (authStatus === "pending-verification") {
     return <>
-      {account && <AccountStatusScreen account={account} busy={busy === "logout"} error={error} onLogout={logout} />}
+      {account && <AccountStatusScreen
+        account={account}
+        busy={busy === "logout"}
+        error={error}
+        localPreview={localPreview}
+        onOpenPreview={openLocalPreview}
+        onLogout={logout}
+      />}
       {!account && <div className="app-loading app-load-error"><span>!</span><strong>We couldn't load your account details.</strong><button type="button" onClick={() => { setLoading(true); void restoreAuthSession(); }}>Try again</button></div>}
     </>;
   }

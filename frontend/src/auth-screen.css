@@ -772,7 +772,7 @@
 }
 
 .account-status-card {
-  width: min(100%, 520px);
+  width: min(100%, 680px);
   padding: clamp(24px, 5vw, 42px);
   border: 1px solid #e6ebe5;
   border-radius: 20px;
@@ -912,6 +912,204 @@
   color: #6d7d70;
   font-size: 10px;
   line-height: 1.6;
+}
+
+.identity-journey {
+  margin-top: 26px;
+  padding: clamp(16px, 3vw, 22px);
+  border: 1px solid #e8ece7;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.identity-journey > .section-kicker {
+  margin: 0 0 8px;
+  color: #b55b32;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.1px;
+}
+
+.identity-journey h2 {
+  margin: 0;
+  color: #1d2924;
+  font: 800 clamp(19px, 4vw, 23px)/1.25 Manrope, sans-serif;
+  letter-spacing: -0.5px;
+}
+
+.identity-journey-intro {
+  margin: 8px 0 16px;
+  color: #737d77;
+  font-size: 11px;
+  line-height: 1.65;
+}
+
+.identity-provider-notice {
+  display: grid;
+  gap: 5px;
+  padding: 12px;
+  border: 1px solid #f1dfb8;
+  border-radius: 9px;
+  background: #fff9eb;
+  color: #79653d;
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.identity-provider-notice strong {
+  color: #75551b;
+  font-size: 11px;
+}
+
+.identity-steps {
+  display: grid;
+  gap: 0;
+  margin: 11px 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.identity-steps li {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  padding: 14px 0;
+  border-bottom: 1px solid #edf0ec;
+}
+
+.identity-step-number {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 9px;
+  background: #f0f3ee;
+  color: #536d59;
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.identity-steps li > div {
+  display: grid;
+  gap: 5px;
+}
+
+.identity-steps li strong {
+  color: #303e34;
+  font-size: 11px;
+}
+
+.identity-steps li p {
+  margin: 0;
+  color: #778078;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.identity-step-status {
+  padding: 5px 7px;
+  border-radius: 20px;
+  background: #f6f1e4;
+  color: #886b35;
+  font-size: 7px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+
+.identity-start-button,
+.identity-help-button,
+.account-preview-button {
+  display: flex;
+  width: 100%;
+  min-height: 43px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  font: 700 11px Manrope, sans-serif;
+  text-decoration: none;
+}
+
+.identity-start-button {
+  border: 1px solid #dfe6df;
+  background: #f3f5f2;
+  color: #849087;
+  cursor: not-allowed;
+}
+
+.identity-help-button {
+  margin-top: 9px;
+  border: 1px solid #e4e9e3;
+  background: #fff;
+  color: #345b3e;
+  cursor: pointer;
+}
+
+.identity-help-button:hover {
+  background: #f6f8f4;
+}
+
+.identity-help-note {
+  margin: 8px 0 0;
+  color: #858e87;
+  font-size: 9px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.identity-help-dialog-backdrop {
+  position: fixed;
+  z-index: 1200;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: #14201980;
+}
+
+.identity-help-dialog {
+  position: relative;
+  width: min(100%, 400px);
+  padding: 24px;
+  border: 1px solid #e6ebe5;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 20px 70px #1f332633;
+}
+
+.identity-help-dialog > button {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: #f3f5f2;
+  color: #526457;
+  font-size: 19px;
+}
+
+.identity-help-dialog h3 {
+  margin: 0 36px 10px 0;
+  color: #1d2924;
+  font: 800 17px Manrope, sans-serif;
+}
+
+.identity-help-dialog p {
+  margin: 0;
+  color: #737d77;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.account-preview-button {
+  margin: 18px 0 8px;
+  border: 1px solid #efdfb9;
+  background: #fff9eb;
+  color: #75551b;
+  cursor: pointer;
 }
 
 .account-signout-button {
