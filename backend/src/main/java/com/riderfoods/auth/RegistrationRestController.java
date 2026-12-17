@@ -31,19 +31,21 @@ public class RegistrationRestController {
     public AccountAuthResponse register(
         @Valid @RequestBody RegistrationRequest request,
         HttpServletRequest servletRequest,
-        HttpServletResponse response
+        HttpServletResponse response,
+        @Value("${app.local-preview.rider-access:false}") boolean localPreviewRiderAccess
     ) {
         registrationService.register(request);
-        return accountAuthService.register(request, servletRequest, response);
+        return accountAuthService.register(request, servletRequest, response, localPreviewRiderAccess);
     }
 
     @PostMapping("/login")
     public AccountAuthResponse login(
         @Valid @RequestBody LoginRequest request,
         HttpServletRequest servletRequest,
-        HttpServletResponse response
+        HttpServletResponse response,
+        @Value("${app.local-preview.rider-access:false}") boolean localPreviewRiderAccess
     ) {
-        return accountAuthService.login(request, servletRequest, response);
+        return accountAuthService.login(request, servletRequest, response, localPreviewRiderAccess);
     }
 
     @GetMapping("/session")

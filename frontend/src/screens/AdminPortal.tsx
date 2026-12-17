@@ -95,7 +95,7 @@ function AdminPortal() {
           {path === "/admin/payments" && <Payments data={data} />}
           {path === "/admin/reports" && <Reports data={data} />}
           {!menu.some((item) => item.path === path) && <Overview data={data} />}
-          <p className="admin-demo-disclaimer">Demo workspace only · sample records are in memory and admin actions have no production access controls.</p>
+          <p className="admin-demo-disclaimer">Local preview only · sample metrics and rider/customer records are illustrative; admin actions have no production access controls.</p>
         </section>}
       </main>
     </div>

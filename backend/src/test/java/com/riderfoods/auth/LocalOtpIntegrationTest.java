@@ -36,14 +36,41 @@ class LocalOtpIntegrationTest {
 
     @Test
     void localOtpCreatesPreviewSessionWithoutChangingVerificationStatus() throws Exception {
-        mockMvc.perform(post("/api/auth/register")
+        MockHttpServletResponse registrationResponse = mockMvc.perform(post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {"name":"OTP Preview Rider","phone":"9876543216","password":"correct-horse-battery","role":"RIDER"}
                     """))
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.registrationStatus", is("PENDING_VERIFICATION")))
-            .andExpect(jsonPath("$.identityStatus", is("NOT_STARTED")));
+            .andExpect(jsonPath("$.identityStatus", is("NOT_STARTED")))
+            .andReturn()
+            .getResponse();
+        jakarta.servlet.http.Cookie registrationCookie = registrationResponse.getCookie("rider_foods_session");
+        org.junit.jupiter.api.Assertions.assertNotNull(registrationCookie);
+
+        mockMvc.perform(get("/api/auth/session").cookie(registrationCookie))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.localPreview", is(true)))
+            .andExpect(jsonPath("$.account.registrationStatus", is("PENDING_VERIFICATION")))
+            .andExpect(jsonPath("$.account.identityStatus", is("NOT_STARTED")));
+        mockMvc.perform(get("/api/rider/profile").cookie(registrationCookie))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.online", is(false)));
+
+        MockHttpServletResponse passwordLoginResponse = mockMvc.perform(post("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"phone":"9876543216","password":"correct-horse-battery","role":"RIDER"}
+                    """))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse();
+        jakarta.servlet.http.Cookie passwordLoginCookie = passwordLoginResponse.getCookie("rider_foods_session");
+        org.junit.jupiter.api.Assertions.assertNotNull(passwordLoginCookie);
+        mockMvc.perform(get("/api/auth/session").cookie(passwordLoginCookie))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.localPreview", is(true)));
 
         mockMvc.perform(post("/api/auth/local-otp/request-code")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -76,5 +103,8 @@ class LocalOtpIntegrationTest {
         mockMvc.perform(get("/api/rider/profile").cookie(sessionCookie))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.online", is(false)));
+
+        mockMvc.perform(get("/api/admin/overview"))
+            .andExpect(status().isNotFound());
     }
 }

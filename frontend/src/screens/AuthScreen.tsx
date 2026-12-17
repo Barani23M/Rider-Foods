@@ -132,7 +132,7 @@ export default function AuthScreen({ initialMode, localOtpEnabled, onModeChange,
           <div className="auth-environment-banner">
             <span className="auth-environment-icon">i</span>
             <span><strong>{localOtpEnabled ? "Local preview access" : "Account security"}</strong><small>{localOtpEnabled
-              ? "A fixed test OTP is available locally. No SMS is sent and this does not verify phone or identity."
+              ? "Rider login opens a local preview. No SMS is sent and this does not verify phone or identity."
               : "Sign in with a password. Phone verification is not active, so new accounts remain pending."}</small></span>
           </div>
               <p className="section-kicker">{mode === "register" ? "START YOUR PARTNER PROFILE" : "RIDER PARTNER ACCESS"}</p>

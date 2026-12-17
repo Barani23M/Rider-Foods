@@ -3,6 +3,10 @@ package com.riderfoods.api;
 import com.riderfoods.auth.AuthService;
 import com.riderfoods.jobs.JobController;
 import com.riderfoods.marketplace.MarketplaceController;
+import com.riderfoods.marketplace.MarketplaceOrderRepository;
+import com.riderfoods.marketplace.MarketplaceOrderWorkflowService;
+import com.riderfoods.marketplace.RestaurantAvailabilityRepository;
+import com.riderfoods.rider.RiderDispatchService;
 import com.riderfoods.rider.RiderController;
 import com.riderfoods.rider.RiderState;
 import com.sun.net.httpserver.HttpExchange;
@@ -20,10 +24,26 @@ public final class ApiRouter implements HttpHandler {
     }
 
     public ApiRouter(RiderState riderState) {
+        this(riderState, null, null, null, null, false, false);
+    }
+
+    public ApiRouter(
+        RiderState riderState,
+        RiderDispatchService riderDispatchService,
+        MarketplaceOrderRepository marketplaceOrderRepository,
+        RestaurantAvailabilityRepository restaurantAvailabilityRepository,
+        MarketplaceOrderWorkflowService marketplaceOrderWorkflowService,
+        boolean customerPreviewEnabled,
+        boolean adminPreviewEnabled
+    ) {
         AuthService authService = new AuthService();
         riderController = new RiderController(authService, riderState);
         jobController = new JobController(authService, riderState);
-        marketplaceController = new MarketplaceController(riderState);
+        marketplaceController = new MarketplaceController(
+            riderState, riderDispatchService, marketplaceOrderRepository,
+            restaurantAvailabilityRepository, marketplaceOrderWorkflowService,
+            customerPreviewEnabled, adminPreviewEnabled
+        );
     }
 
     @Override

@@ -112,6 +112,7 @@ class RegistrationIntegrationTest {
         mockMvc.perform(get("/api/auth/session").cookie(sessionCookie))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.authenticated", is(true)))
+            .andExpect(jsonPath("$.localPreview", is(false)))
             .andExpect(jsonPath("$.account.phone", is("9876543212")));
 
         mockMvc.perform(post("/api/auth/logout").cookie(sessionCookie))
@@ -184,6 +185,13 @@ class RegistrationIntegrationTest {
                 .content("""
                     {"phone":"9876543210"}
                     """))
+            .andExpect(status().isNotFound());
+
+        mockMvc.perform(post("/api/customer/auth/request-code")
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .content("intent=login&phone=9876543210"))
+            .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/admin/overview"))
             .andExpect(status().isNotFound());
     }
 }

@@ -19,18 +19,20 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.io.IOException;
-
 @RestController
 @RequestMapping("/api/rider")
 public class RiderRestController {
     private final AccountAuthService accountAuthService;
-    private final RiderState riderState;
+    private final RiderDispatchService riderDispatchService;
     private final Environment environment;
 
-    public RiderRestController(AccountAuthService accountAuthService, RiderState riderState, Environment environment) {
+    public RiderRestController(
+        AccountAuthService accountAuthService,
+        RiderDispatchService riderDispatchService,
+        Environment environment
+    ) {
         this.accountAuthService = accountAuthService;
-        this.riderState = riderState;
+        this.riderDispatchService = riderDispatchService;
         this.environment = environment;
     }
 
@@ -39,7 +41,7 @@ public class RiderRestController {
         @CookieValue(name = "rider_foods_session", required = false) String token
     ) {
         AccountAuthResponse account = requireVerifiedRider(token);
-        return json(riderState.profileJson(account.name()));
+        return json(riderDispatchService.profileJson(account.id(), account.name()));
     }
 
     @GetMapping(value = "/jobs", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -47,21 +49,21 @@ public class RiderRestController {
         @CookieValue(name = "rider_foods_session", required = false) String token,
         @RequestParam(defaultValue = "available") String filter
     ) {
-        requireVerifiedRider(token);
-        return json(riderState.jobsJson(filter));
+        AccountAuthResponse account = requireVerifiedRider(token);
+        return json(riderDispatchService.jobsJson(account.id(), filter));
     }
 
     @PostMapping(value = "/availability", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<String> availability(
         @CookieValue(name = "rider_foods_session", required = false) String token,
         @RequestParam String online
-    ) throws IOException {
+    ) {
         AccountAuthResponse account = requireVerifiedRider(token);
         if (!"true".equals(online) && !"false".equals(online)) {
             throw new ApiException(400, "Availability must be true or false.");
         }
-        riderState.setAvailability(Boolean.parseBoolean(online));
-        return json(riderState.profileJson(account.name()));
+        riderDispatchService.setAvailability(account.id(), Boolean.parseBoolean(online));
+        return json(riderDispatchService.profileJson(account.id(), account.name()));
     }
 
     @PostMapping(value = "/jobs/{jobId}/{action}", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -70,16 +72,16 @@ public class RiderRestController {
         @PathVariable String jobId,
         @PathVariable String action,
         @RequestParam(required = false) String status
-    ) throws IOException {
-        requireVerifiedRider(token);
+    ) {
+        AccountAuthResponse account = requireVerifiedRider(token);
         PartnerJob job = switch (action) {
-            case "accept" -> riderState.accept(jobId);
-            case "decline" -> riderState.decline(jobId);
+            case "accept" -> riderDispatchService.accept(jobId, account.id());
+            case "decline" -> riderDispatchService.decline(jobId, account.id());
             case "status" -> {
                 if (!"PICKED_UP".equals(status) && !"DELIVERED".equals(status)) {
                     throw new ApiException(400, "Choose a valid delivery status.");
                 }
-                yield riderState.updateStatus(jobId, status);
+                yield riderDispatchService.updateStatus(jobId, account.id(), status);
             }
             default -> throw new ApiException(404, "Job action not found.");
         };

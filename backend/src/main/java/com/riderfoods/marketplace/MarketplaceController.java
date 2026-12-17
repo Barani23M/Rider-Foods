@@ -3,6 +3,7 @@ package com.riderfoods.marketplace;
 import com.riderfoods.api.ApiException;
 import com.riderfoods.api.HttpSupport;
 import com.riderfoods.jobs.PartnerJob;
+import com.riderfoods.rider.RiderDispatchService;
 import com.riderfoods.rider.RiderState;
 import com.sun.net.httpserver.HttpExchange;
 
@@ -10,32 +11,60 @@ import java.io.IOException;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.Base64;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 public final class MarketplaceController {
     private final Map<String, Restaurant> restaurants = new LinkedHashMap<>();
     private final List<FoodOrder> orders = new ArrayList<>();
     private final RiderState riderState;
+    private final RiderDispatchService riderDispatchService;
+    private final MarketplaceOrderRepository orderRepository;
+    private final RestaurantAvailabilityRepository restaurantAvailabilityRepository;
+    private final MarketplaceOrderWorkflowService orderWorkflowService;
+    private final boolean customerPreviewEnabled;
+    private final boolean adminPreviewEnabled;
     private final Map<String, CustomerAccount> customersByPhone = new LinkedHashMap<>();
     private final Map<String, OtpChallenge> otpChallenges = new LinkedHashMap<>();
     private final Map<String, CustomerAccount> customerSessions = new LinkedHashMap<>();
     private final SecureRandom random = new SecureRandom();
-    private int nextOrderNumber = 104;
-
     public MarketplaceController(RiderState riderState) {
+        this(riderState, null, null, null, null, false, false);
+    }
+
+    public MarketplaceController(
+        RiderState riderState,
+        RiderDispatchService riderDispatchService,
+        MarketplaceOrderRepository orderRepository,
+        RestaurantAvailabilityRepository restaurantAvailabilityRepository,
+        MarketplaceOrderWorkflowService orderWorkflowService,
+        boolean customerPreviewEnabled,
+        boolean adminPreviewEnabled
+    ) {
         this.riderState = riderState;
+        this.riderDispatchService = riderDispatchService;
+        this.orderRepository = orderRepository;
+        this.restaurantAvailabilityRepository = restaurantAvailabilityRepository;
+        this.orderWorkflowService = orderWorkflowService;
+        this.customerPreviewEnabled = customerPreviewEnabled;
+        this.adminPreviewEnabled = adminPreviewEnabled;
         seedRestaurants();
-        seedOrders();
+        refreshRestaurantAvailability();
+        refreshOrders();
         customersByPhone.put("9876543210", new CustomerAccount("Ananya Rao", "9876543210"));
         customersByPhone.put("9876543211", new CustomerAccount("Rahul Nair", "9876543211"));
         customersByPhone.put("9876543212", new CustomerAccount("Meera Iyer", "9876543212"));
     }
 
     public boolean handle(HttpExchange exchange, String method, String path) throws IOException {
+        if (!customerPreviewEnabled && (path.startsWith("/api/customer/auth/") || "/api/customer/orders".equals(path))) {
+            return false;
+        }
+        if (!adminPreviewEnabled && path.startsWith("/api/admin/")) return false;
         if ("GET".equals(method) && "/api/customer/auth/session".equals(path)) {
             CustomerAccount customer = currentCustomer(exchange);
             HttpSupport.send(exchange, 200, customer == null
@@ -96,20 +125,24 @@ public final class MarketplaceController {
     }
 
     private synchronized String restaurantsJson() {
+        refreshRestaurantAvailability();
         return "[" + String.join(",", restaurants.values().stream().map(Restaurant::toJson).toList()) + "]";
     }
 
     private synchronized String customerOrdersJson(String phone) {
+        refreshOrders();
         syncRiderStatuses();
         return "[" + String.join(",", orders.stream().filter(order -> phone.equals(order.customerPhone))
             .map(FoodOrder::toJson).toList()) + "]";
     }
 
     private synchronized String allOrdersJson() {
+        refreshOrders();
         return "[" + String.join(",", orders.stream().map(FoodOrder::toJson).toList()) + "]";
     }
 
     private synchronized String customersJson() {
+        refreshOrders();
         List<String> rows = new ArrayList<>();
         int index = 1;
         for (CustomerAccount customer : customersByPhone.values()) {
@@ -140,6 +173,7 @@ public final class MarketplaceController {
     }
 
     private synchronized String createOrder(CustomerAccount customer, Map<String, String> form) {
+        refreshRestaurantAvailability();
         String address = required(form.get("address"), "Enter a delivery address.");
         if (address.length() > 180) {
             throw new ApiException(400, "Delivery address is too long.");
@@ -158,22 +192,28 @@ public final class MarketplaceController {
             itemDescriptions.add(item.name + " × " + entry.getValue());
         }
         int total = subtotal + restaurant.deliveryFee + 5;
-        String orderId = "RF-" + nextOrderNumber++;
+        String orderId = "RF-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase(java.util.Locale.ROOT);
         String riderJobId = "RF-DEL-" + orderId.substring(3);
         FoodOrder order = new FoodOrder(orderId, customer.name, customer.phone, restaurant.name,
             String.join(", ", itemDescriptions), address, total, "CONFIRMED",
             LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd MMM, HH:mm")), riderJobId);
-        riderState.addMarketplaceJob(new PartnerJob(riderJobId, "Rider Foods", restaurant.name, customer.name,
+        PartnerJob job = new PartnerJob(riderJobId, "Rider Foods", restaurant.name, customer.name,
             restaurant.area + ", Bengaluru", address, order.items, 2.8, restaurant.deliveryMinutes,
-            Math.max(50, total / 5), "AVAILABLE"));
+            Math.max(50, total / 5), "AVAILABLE");
+        if (orderWorkflowService != null) orderWorkflowService.createOrder(order.toRecord(), job);
+        else if (riderDispatchService == null) riderState.addMarketplaceJob(job);
+        else riderDispatchService.addMarketplaceJob(job);
         orders.add(0, order);
+        if (orderRepository != null && orderWorkflowService == null) orderRepository.save(order.toRecord());
         return order.toJson();
     }
 
     private void syncRiderStatuses() {
         for (FoodOrder order : orders) {
             if (order.riderJobId == null) continue;
-            String riderStatus = riderState.jobStatus(order.riderJobId);
+            String riderStatus = riderDispatchService == null
+                ? riderState.jobStatus(order.riderJobId)
+                : riderDispatchService.jobStatus(order.riderJobId);
             if (riderStatus == null) continue;
             order.status = switch (riderStatus) {
                 case "ASSIGNED" -> "PREPARING";
@@ -181,6 +221,9 @@ public final class MarketplaceController {
                 case "DELIVERED" -> "DELIVERED";
                 default -> order.status;
             };
+        }
+        if (orderRepository != null) {
+            for (FoodOrder order : orders) orderRepository.save(order.toRecord());
         }
     }
 
@@ -199,20 +242,29 @@ public final class MarketplaceController {
     }
 
     private synchronized String setRestaurantAvailability(String id, boolean open) {
+        refreshRestaurantAvailability();
         Restaurant restaurant = restaurants.get(id);
         if (restaurant == null) throw new ApiException(404, "Restaurant not found.");
         restaurant.open = open;
+        if (restaurantAvailabilityRepository != null) {
+            RestaurantAvailability saved = restaurantAvailabilityRepository.findById(id)
+                .orElseGet(() -> new RestaurantAvailability(id, open));
+            saved.setOpen(open);
+            restaurantAvailabilityRepository.save(saved);
+        }
         return restaurant.toJson();
     }
 
     private synchronized String updateOrderStatus(String id, String status) throws IOException {
+        refreshOrders();
         if (status == null || !List.of("CONFIRMED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED").contains(status)) {
             throw new ApiException(400, "Choose a valid order status.");
         }
         FoodOrder order = orders.stream().filter(candidate -> candidate.id.equals(id)).findFirst()
             .orElseThrow(() -> new ApiException(404, "Order not found."));
+        String riderStatus = null;
         if (order.riderJobId != null) {
-            String riderStatus = switch (status) {
+            riderStatus = switch (status) {
                 case "CONFIRMED" -> "AVAILABLE";
                 case "PREPARING" -> "ASSIGNED";
                 case "OUT_FOR_DELIVERY" -> "PICKED_UP";
@@ -220,10 +272,29 @@ public final class MarketplaceController {
                 case "CANCELLED" -> "DECLINED";
                 default -> throw new ApiException(400, "Choose a valid order status.");
             };
-            riderState.setMarketplaceJobStatus(order.riderJobId, riderStatus);
+            if (orderWorkflowService == null) {
+                if (riderDispatchService == null) riderState.setMarketplaceJobStatus(order.riderJobId, riderStatus);
+                else riderDispatchService.setMarketplaceJobStatus(order.riderJobId, riderStatus);
+            }
         }
         order.status = status;
+        if (orderWorkflowService != null) orderWorkflowService.updateOrderStatus(order.toRecord(), status, riderStatus);
+        else if (orderRepository != null) orderRepository.save(order.toRecord());
         return order.toJson();
+    }
+
+    private void refreshOrders() {
+        if (orderRepository == null) return;
+        orders.clear();
+        orderRepository.findAllByOrderByCreatedAtDesc().stream().map(FoodOrder::fromRecord).forEach(orders::add);
+    }
+
+    private void refreshRestaurantAvailability() {
+        if (restaurantAvailabilityRepository == null) return;
+        restaurantAvailabilityRepository.findAll().forEach(saved -> {
+            Restaurant restaurant = restaurants.get(saved.getRestaurantId());
+            if (restaurant != null) restaurant.open = saved.isOpen();
+        });
     }
 
     private void seedRestaurants() {
@@ -245,15 +316,6 @@ public final class MarketplaceController {
             "Indiranagar", 4.5, 35, 20, "A little treat", "🍰", false,
             List.of(new MenuItem("sweet-brownie", "Warm brownie", "Dark chocolate, served warm", 139, true),
                 new MenuItem("sweet-cheesecake", "Baked cheesecake", "Vanilla bean, berry compote", 189, true))));
-    }
-
-    private void seedOrders() {
-        orders.add(new FoodOrder("RF-00101", "Ananya Rao", "9876543210", "Rasa Kitchen", "Andhra meals × 1, Ghee podi dosa × 1",
-            "12th Main, Indiranagar", 348, "OUT_FOR_DELIVERY", "Today, 12:24", null));
-        orders.add(new FoodOrder("RF-00102", "Rahul Nair", "9876543211", "Green Bowl Co.", "Paneer protein bowl × 1",
-            "Koramangala 5th Block", 259, "PREPARING", "Today, 12:31", null));
-        orders.add(new FoodOrder("RF-00103", "Meera Iyer", "9876543212", "Sourdough Club", "Caprese sourdough × 2",
-            "Domlur Layout", 513, "DELIVERED", "Today, 11:52", null));
     }
 
     private synchronized String requestCustomerCode(String rawPhone, String intent, String rawName) {
@@ -443,6 +505,17 @@ public final class MarketplaceController {
             this.status = status;
             this.placedAt = placedAt;
             this.riderJobId = riderJobId;
+        }
+
+        private static FoodOrder fromRecord(MarketplaceOrderRecord record) {
+            return new FoodOrder(record.getId(), record.getCustomerName(), record.getCustomerPhone(),
+                record.getRestaurant(), record.getItems(), record.getAddress(), record.getTotal(), record.getStatus(),
+                record.getPlacedAt(), record.getRiderJobId());
+        }
+
+        private MarketplaceOrderRecord toRecord() {
+            return new MarketplaceOrderRecord(id, customer, customerPhone, restaurant, items, address, total, status,
+                placedAt, riderJobId);
         }
 
         private String toJson() {

@@ -15,12 +15,19 @@ public final class PartnerJob {
     private final double distanceKm;
     private final int estimatedMinutes;
     private final int payout;
-    private final String receivedAt = Instant.now().toString();
+    private final String receivedAt;
     private String status;
 
     public PartnerJob(String id, String platform, String restaurant, String customer, String pickupAddress,
                       String dropAddress, String items, double distanceKm, int estimatedMinutes, int payout,
                       String status) {
+        this(id, platform, restaurant, customer, pickupAddress, dropAddress, items, distanceKm, estimatedMinutes,
+            payout, status, Instant.now().toString());
+    }
+
+    public PartnerJob(String id, String platform, String restaurant, String customer, String pickupAddress,
+                      String dropAddress, String items, double distanceKm, int estimatedMinutes, int payout,
+                      String status, String receivedAt) {
         this.id = id;
         this.platform = platform;
         this.restaurant = restaurant;
@@ -32,6 +39,43 @@ public final class PartnerJob {
         this.estimatedMinutes = estimatedMinutes;
         this.payout = payout;
         this.status = status;
+        this.receivedAt = receivedAt;
+    }
+
+    public String getPlatform() {
+        return platform;
+    }
+
+    public String getRestaurant() {
+        return restaurant;
+    }
+
+    public String getCustomer() {
+        return customer;
+    }
+
+    public String getPickupAddress() {
+        return pickupAddress;
+    }
+
+    public String getDropAddress() {
+        return dropAddress;
+    }
+
+    public String getItems() {
+        return items;
+    }
+
+    public double getDistanceKm() {
+        return distanceKm;
+    }
+
+    public int getEstimatedMinutes() {
+        return estimatedMinutes;
+    }
+
+    public String getReceivedAt() {
+        return receivedAt;
     }
 
     public String getId() {

@@ -40,7 +40,12 @@ public class AccountAuthService {
     }
 
     @Transactional
-    public AccountAuthResponse login(LoginRequest request, HttpServletRequest servletRequest, HttpServletResponse response) {
+    public AccountAuthResponse login(
+        LoginRequest request,
+        HttpServletRequest servletRequest,
+        HttpServletResponse response,
+        boolean localPreviewRiderAccess
+    ) {
         String phone = normalizePhone(request.phone());
         UserAccount account = accounts.findByPhoneAndRole(phone, request.role()).orElse(null);
         String passwordHash = account == null || account.getPasswordHash() == null
@@ -50,14 +55,23 @@ public class AccountAuthService {
         if (account == null || account.getPasswordHash() == null || !passwordMatches) {
             throw new InvalidCredentialsException();
         }
-        return createSession(account, servletRequest, response, false);
+        return createSession(
+            account, servletRequest, response, localPreviewRiderAccess && account.getRole() == AccountRole.RIDER
+        );
     }
 
     @Transactional
-    public AccountAuthResponse register(RegistrationRequest request, HttpServletRequest servletRequest, HttpServletResponse response) {
+    public AccountAuthResponse register(
+        RegistrationRequest request,
+        HttpServletRequest servletRequest,
+        HttpServletResponse response,
+        boolean localPreviewRiderAccess
+    ) {
         UserAccount account = accounts.findByPhoneAndRole(normalizePhone(request.phone()), request.role())
             .orElseThrow(() -> new IllegalStateException("The registered account could not be loaded."));
-        return createSession(account, servletRequest, response, false);
+        return createSession(
+            account, servletRequest, response, localPreviewRiderAccess && request.role() == AccountRole.RIDER
+        );
     }
 
     @Transactional(readOnly = true)

@@ -8,8 +8,6 @@ import EarningsScreen from "./screens/EarningsScreen";
 import ProfileScreen from "./screens/ProfileScreen";
 import AuthScreen from "./screens/AuthScreen";
 import AccountStatusScreen from "./screens/AccountStatusScreen";
-import CustomerPortal from "./screens/CustomerPortal";
-import AdminPortal from "./screens/AdminPortal";
 
 type JobsByFilter = Record<JobsFilter, PartnerJob[]>;
 type AuthStatus = "loading" | "signed-out" | "pending-verification" | "signed-in";
@@ -279,16 +277,6 @@ function App() {
   const currentOffers = profile?.online ? jobs.available : [];
   const notificationJobs = [...jobs.active, ...currentOffers].slice(0, 4);
 
-  if (location.pathname === "/" || location.pathname === "/apps") {
-    return <PortalLanding />;
-  }
-  if (location.pathname.startsWith("/customer")) {
-    return <CustomerPortal />;
-  }
-  if (location.pathname.startsWith("/admin")) {
-    return <AdminPortal />;
-  }
-
   if (authStatus === "loading") {
     return <div className="app-loading auth-loading"><span className="loading-spinner" /><strong>Checking your account…</strong><small>Connecting securely to Rider Foods</small></div>;
   }
@@ -319,7 +307,6 @@ function App() {
         <div className="topbar-center"><span className="location-symbol">⌖</span><span><small>YOUR DELIVERY ZONE</small><strong>{profile?.area ?? "Loading zone…"}</strong></span></div>
         <div className="topbar-right">
           <span className={`demo-pill ${localPreview ? "local-preview-pill" : ""}`}><i /> {localPreview ? "LOCAL PREVIEW" : "RIDER FOODS ORDERS"}</span>
-          <NavLink className="ecosystem-link" to="/apps">Apps</NavLink>
           <button type="button" className={`refresh-button ${manualRefreshing ? "spinning" : ""}`} onClick={refreshNow} disabled={manualRefreshing} aria-label="Refresh delivery feed" title="Refresh delivery feed">↻</button>
           <button type="button" className="notification-button" onClick={() => setNotificationsOpen(true)} aria-label="Open notifications">
             ♧<span className="notification-dot" />
@@ -433,21 +420,6 @@ function App() {
         </div>
       )}
     </div>
-  );
-}
-
-function PortalLanding() {
-  return (
-    <main className="portal-selector">
-      <header><NavLink className="portal-brand" to="/apps"><span>r.</span> Rider Foods</NavLink><span className="demo-pill"><i /> PREVIEW ECOSYSTEM</span></header>
-      <section className="portal-selector-hero"><p className="portal-kicker">ONE COMMUNITY · THREE EXPERIENCES</p><h1>Good food moves<br />with good people.</h1><p>Choose your Rider Foods experience. These local demo portals share one Java API.</p></section>
-      <section className="portal-selector-grid" aria-label="Choose an application">
-        <NavLink to="/customer" className="portal-choice customer-choice"><span className="portal-choice-art">🍲</span><small>FOR THE NEIGHBOURHOOD</small><h2>Customer</h2><p>Find nearby restaurants, explore menus, place a demo order, and track delivery.</p><span className="portal-choice-link">Explore food <b>→</b></span></NavLink>
-        <NavLink to="/home" className="portal-choice rider-choice"><span className="portal-choice-art">🛵</span><small>FOR THE DELIVERY CREW</small><h2>Rider partner</h2><p>Go online, review delivery offers, manage active jobs, and see earnings.</p><span className="portal-choice-link">Open rider app <b>→</b></span></NavLink>
-        <NavLink to="/admin" className="portal-choice admin-choice"><span className="portal-choice-art">📊</span><small>FOR OPERATIONS</small><h2>Admin</h2><p>Monitor sample orders, manage restaurants, review riders, and browse reports.</p><span className="portal-choice-link">Manage operations <b>→</b></span></NavLink>
-      </section>
-      <p className="portal-selector-foot">Rider Foods customer orders · third-party platform feeds require approved partner access</p>
-    </main>
   );
 }
 
