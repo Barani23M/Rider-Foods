@@ -83,6 +83,19 @@ public class UserAccount {
         return identityStatus;
     }
 
+    public void approveManualVerification() {
+        registrationStatus = RegistrationStatus.VERIFIED;
+        identityStatus = IdentityStatus.VERIFIED;
+    }
+
+    public void rejectManualVerification() {
+        identityStatus = IdentityStatus.REJECTED;
+    }
+
+    public void setIdentityStatus(IdentityStatus identityStatus) {
+        this.identityStatus = identityStatus;
+    }
+
     public Instant getCreatedAt() {
         return createdAt;
     }

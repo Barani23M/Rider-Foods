@@ -3,7 +3,7 @@
 
 Rider Foods is a rider-partner application. The responsive React web app opens directly into rider registration, sign-in, and delivery tools; it does not show customer/admin app choices. The Java API uses Spring Boot with MySQL persistence.
 
-Rider accounts can register and log in using a mobile number and password. Passwords are BCrypt-hashed, account sessions are stored in the database, and the browser receives an HttpOnly session cookie. Phone verification and identity review remain pending until approved providers are configured; pending riders cannot access delivery actions in the default/production profile.
+Rider accounts can register and log in using a mobile number and password. Passwords are BCrypt-hashed, account sessions are stored in the database, and the browser receives an HttpOnly session cookie. Riders can submit a consented selfie and one Aadhaar/PAN front photo for encrypted manual review by a configured admin. Pending riders cannot access delivery actions until review approval.
 
 The rider onboarding status page and dashboard include an opt-in browser GPS map using OpenStreetMap tiles. Coordinates are kept in the current browser session and are not sent to Rider Foods yet. New orders placed through the Rider Foods customer app can enter the rider offer feed and trigger an in-app popup while online; official Swiggy/Zomato/Zepto/Blinkit feeds are not connected.
 
@@ -33,6 +33,23 @@ Requirements: Node.js 20+, JDK 21+, and Maven 3.9+. Docker Desktop with Docker C
    The local profile stores its database under `backend\data\` and is for development only.
 
    With the local profile active, registering or signing in as a rider opens the rider dashboard in local-preview mode. Existing riders can also choose **Use local preview OTP instead** at login. The API returns the fixed development code `246810` directly to the local UI; it is not sent by SMS, expires after five minutes, and allows at most five attempts. Preview access does not verify the rider's phone or identity or change either account status. The local registration preview and OTP endpoint are unavailable outside the `local` profile.
+
+   To enable manual review, set these backend environment variables before starting Spring Boot:
+
+   - `APP_MANUAL_REVIEW_USERNAME` and `APP_MANUAL_REVIEW_PASSWORD`: a strong, private admin credential pair.
+   - `APP_MANUAL_REVIEW_ENCRYPTION_KEY`: Base64 encoding of a randomly generated 32-byte key. Keep it in a secrets manager or private environment configuration; losing it makes pending photos unreadable. Never commit it.
+
+   Generate the key in PowerShell with:
+
+   ```powershell
+   $keyBytes = New-Object byte[] 32
+   $random = [Security.Cryptography.RandomNumberGenerator]::Create()
+   $random.GetBytes($keyBytes)
+   $env:APP_MANUAL_REVIEW_ENCRYPTION_KEY = [Convert]::ToBase64String($keyBytes)
+   $random.Dispose()
+   ```
+
+   The password must be at least 16 characters. The workflow is disabled when these values are missing. Admins sign in at `http://localhost:5173/admin/manual-review`. Do not reuse rider passwords for this account.
 
 2. To run with MySQL, start the Spring Boot API in another terminal:
 
@@ -74,7 +91,7 @@ The React/Vite frontend is focused on the rider partner:
 
 - `/home`, `/deliveries`, `/earnings`, `/profile`: rider partner portal
 - `/login`, `/register`: rider account creation and password login
-- In the default profile, pending accounts see the account-status screen until phone and identity verification are enabled; the local profile permits explicitly marked rider preview access without changing verification status
+- Pending riders see the consent-based manual-review form and remain blocked from delivery actions until a configured admin approves them; the local profile still permits explicitly marked preview access without changing verification status
 
 The Expo app lives in `mobile\` and supports native account registration, password sign-in, and sign-out.
 
@@ -110,6 +127,8 @@ The Spring Boot API and compatibility routes live under `backend\src\main\java\c
 - Local preview opt-in only (`APP_ADMIN_PREVIEW_ENABLED=true`): `GET /api/admin/overview`
 - Local preview opt-in only: `POST /api/admin/restaurants/{id}/availability` with `open=true|false`
 - Local preview opt-in only: `POST /api/admin/orders/{id}/status` with `status=CONFIRMED|PREPARING|OUT_FOR_DELIVERY|DELIVERED|CANCELLED`
+- With a rider session and encryption configured: `GET /api/rider/verification` and multipart `POST /api/rider/verification` (`documentType=AADHAAR|PAN`, `consent=true`, `selfie`, and `document`)
+- With configured admin credentials: `POST /api/admin/manual-review/login`, `GET /api/admin/manual-review/submissions`, admin-only image reads and decision endpoints under `/api/admin/manual-review/submissions/{id}`, plus `POST /api/admin/manual-review/logout`
 
 Rider accounts, password sessions, availability, delivery offers, assignments, order summaries, and restaurant open/closed overrides are stored in MySQL (or in the persistent local H2 development profile). Rider availability is forced offline at API startup so a crashed or restarted process cannot leave riders accepting offers. Offers are shared between online riders, a database lock prevents two riders accepting the same offer, and a decline hides the offer only for that rider. Rider pickup and delivery updates are saved with the order and reflected in customer tracking. The rider feed does not seed fake third-party offers.
 
@@ -117,9 +136,9 @@ The local profile is a preview, not a production deployment: its customer accoun
 
 ## Integration boundary
 
-This app does not connect to Swiggy, Zomato, Zepto, or Blinkit or access their partner accounts. Rider Foods customer orders are the only orders dispatched by the current in-app flow. Password login is implemented, but the app does not send SMS, verify phone ownership, perform identity checks, or activate rider services. The local-only preview OTP does not verify an account; do not treat a pending account as an approved rider. Customer OTP codes and sessions remain an in-memory local preview. Admin preview endpoints and actions are unauthenticated when the local preview is enabled, and disabled by default; they are not production admin access controls. The API binds to loopback by default; do not expose these endpoints publicly or use them in production without configuring TLS, provider-backed verification, and role-based authorization. Use fictional test details only.
+This app does not connect to Swiggy, Zomato, Zepto, or Blinkit or access their partner accounts. Rider Foods customer orders are the only orders dispatched by the current in-app flow. Password login is implemented, but the app does not send SMS or independently verify phone ownership. A rider-submitted photo is reviewed manually by an admin; it is not checked with UIDAI/PAN services. The local-only preview OTP does not verify an account; do not treat a pending account as approved. Customer OTP codes and sessions remain an in-memory local preview. The older marketplace admin preview endpoints remain unauthenticated when local preview is enabled and are separate from the credential-protected manual-review admin. The API binds to loopback by default; do not expose these endpoints publicly or use real identity documents without HTTPS, privacy/legal approval, backup/retention controls, strong admin credentials, and production access controls. Use fictional test details unless those safeguards are in place.
 
-Production onboarding requires an authorized identity/liveness provider, explicit consent, secure data handling, and legal review. The rider onboarding screen describes a provider-hosted selfie/liveness check, Aadhaar as the primary document, and provider-controlled PAN fallback. The verification button remains disabled until a provider is integrated; this app does not open the camera, accept identity uploads, perform face matching, or apply a hard-coded 90% threshold. Set `VITE_SUPPORT_EMAIL` in the frontend environment to enable the support email action. Do not collect or store raw Aadhaar, PAN, or biometric data in this app. The map uses browser geolocation only after the rider taps the location button; coordinates are not sent to the backend. Before production, configure an approved map tile provider (the current no-key option uses OpenStreetMap tiles) and implement secure, consent-based location updates. SMS verification, role-based admin authorization, live payment, third-party order ingestion, location tracking, notifications, payout settlement, and platform-specific status callbacks require production services and approved integrations.
+The manual-review option is an initial workflow without paid verification APIs—not official UIDAI/PAN verification, eKYC, liveness detection, or proof that a document is authentic. Riders explicitly consent and choose when to open the camera or select JPEG/PNG photos; the app does not auto-capture. Photos are encrypted with AES-GCM before database storage, viewable only by the separately configured admin session, and removed from the active submission when an admin decides. Database backups may retain encrypted copies, so configure backup access and retention appropriately. The app does not extract document numbers or perform face matching. Approval requires the reviewer to attest that they manually reviewed the photos and contacted the rider. Obtain legal/privacy approval for the intended manual process before using real identity documents; configure retention, secure backups, HTTPS, admin rate limiting, and operational access controls before production. Set `VITE_SUPPORT_EMAIL` in the frontend environment to enable the support email action. The map uses browser geolocation only after the rider taps the location button; coordinates are not sent to the backend. Before production, configure an approved map tile provider (the current no-key option uses OpenStreetMap tiles) and implement secure, consent-based location updates. SMS verification, third-party order ingestion, location tracking, notifications, payout settlement, and platform-specific status callbacks require production services and approved integrations.
 
 ### Getting production partner access
 
@@ -135,6 +154,6 @@ Only implement provider adapters after receiving the platform's approved API/web
 
 ### Aadhaar and selfie verification
 
-The demo onboarding button is not verification. Before enabling real identity checks, select a provider and get legal/compliance approval for Rider Foods' role and purpose. UIDAI's offline-verification program requires the appropriate OVSE registration and informed holder consent; UIDAI's FAQ says offline verification cannot be performed on behalf of another entity. Confirm the exact model with UIDAI and counsel before implementing it. Use a provider-hosted or SDK verification flow, and retain only the minimum permitted verification result/reference and audit metadata—not raw Aadhaar numbers or selfie/face images in this app. Store provider secrets only in a server-side secrets manager, never in React or source control.
+Manual review is an internal onboarding decision and must not be presented as official Aadhaar/PAN verification. For automated production checks, select an authorized provider and obtain legal/compliance approval for Rider Foods' role and purpose. UIDAI's offline-verification program requires the appropriate OVSE registration and informed holder consent; UIDAI's FAQ says offline verification cannot be performed on behalf of another entity. For provider integrations, retain only the minimum permitted verification result/reference and audit metadata, and keep provider secrets server-side.
 
 Official starting points: [Swiggy Developers](https://developers.swiggy.com/), [Swiggy Builders Club enterprise access](https://mcp.swiggy.com/builders/enterprises/), [Blinkit Fleet Portal](https://fleet.blinkit.com/), [Zepto brand partners](https://brands.zepto.co.in/), [UIDAI OVSE information](https://uidai.gov.in/mr/ovse), and [UIDAI OVSE FAQ](https://uidai.gov.in/en/ovse-faq).

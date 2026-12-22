@@ -8,6 +8,7 @@ import EarningsScreen from "./screens/EarningsScreen";
 import ProfileScreen from "./screens/ProfileScreen";
 import AuthScreen from "./screens/AuthScreen";
 import AccountStatusScreen from "./screens/AccountStatusScreen";
+import ManualReviewPortal from "./screens/ManualReviewPortal";
 
 type JobsByFilter = Record<JobsFilter, PartnerJob[]>;
 type AuthStatus = "loading" | "signed-out" | "pending-verification" | "signed-in";
@@ -17,7 +18,7 @@ type AuthAccount = {
   phone: string;
   role: "RIDER" | "CUSTOMER";
   registrationStatus: "PENDING_VERIFICATION" | "VERIFIED";
-  identityStatus: "NOT_STARTED" | "VERIFIED";
+  identityStatus: "NOT_STARTED" | "PENDING_REVIEW" | "REJECTED" | "VERIFIED";
   createdAt: string;
 };
 type AuthSession = {
@@ -281,6 +282,10 @@ function App() {
   const currentOffers = profile?.online ? jobs.available : [];
   const notificationJobs = [...jobs.active, ...currentOffers].slice(0, 4);
 
+  if (location.pathname.startsWith("/admin/manual-review")) {
+    return <ManualReviewPortal />;
+  }
+
   if (authStatus === "loading") {
     return <div className="app-loading auth-loading"><span className="loading-spinner" /><strong>Checking your account…</strong><small>Connecting securely to Rider Foods</small></div>;
   }
@@ -303,6 +308,7 @@ function App() {
         localPreview={localPreview}
         onOpenPreview={openLocalPreview}
         onLogout={logout}
+        onVerificationApproved={() => { void restoreAuthSession(); }}
       />}
       {!account && <div className="app-loading app-load-error"><span>!</span><strong>We couldn't load your account details.</strong><button type="button" onClick={() => { setLoading(true); void restoreAuthSession(); }}>Try again</button></div>}
     </>;
