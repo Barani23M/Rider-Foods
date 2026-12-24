@@ -8,4 +8,5 @@ import java.util.Optional;
 public interface RiderVerificationSubmissionRepository extends JpaRepository<RiderVerificationSubmission, String> {
     Optional<RiderVerificationSubmission> findFirstByRider_IdOrderBySubmittedAtDesc(String riderId);
     List<RiderVerificationSubmission> findByStatusOrderBySubmittedAtAsc(RiderVerificationStatus status);
+    long countByStatus(RiderVerificationStatus status);
 }

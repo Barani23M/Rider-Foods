@@ -52,7 +52,7 @@ public class AccountAuthService {
             ? dummyPasswordHash
             : account.getPasswordHash();
         boolean passwordMatches = passwordEncoder.matches(request.password(), passwordHash);
-        if (account == null || account.getPasswordHash() == null || !passwordMatches) {
+        if (account == null || account.getPasswordHash() == null || !account.isAccountEnabled() || !passwordMatches) {
             throw new InvalidCredentialsException();
         }
         return createSession(
@@ -78,6 +78,7 @@ public class AccountAuthService {
     public AuthSessionResponse currentSession(String token, boolean localOtpEnabled) {
         if (token == null || token.isBlank()) return AuthSessionResponse.signedOut(localOtpEnabled);
         return sessions.findByTokenHashAndExpiresAtAfter(hashToken(token), Instant.now())
+            .filter(session -> session.getAccount().isAccountEnabled())
             .map(session -> AuthSessionResponse.signedIn(session.getAccount(), session.isLocalPreview(), localOtpEnabled))
             .orElseGet(() -> AuthSessionResponse.signedOut(localOtpEnabled));
     }
@@ -105,6 +106,7 @@ public class AccountAuthService {
             throw new ApiException(401, "Please sign in to continue.");
         }
         return sessions.findByTokenHashAndExpiresAtAfter(hashToken(token), Instant.now())
+            .filter(session -> session.getAccount().isAccountEnabled())
             .map(session -> AccountAuthResponse.from(session.getAccount()))
             .orElseThrow(() -> new ApiException(401, "Please sign in to continue."));
     }

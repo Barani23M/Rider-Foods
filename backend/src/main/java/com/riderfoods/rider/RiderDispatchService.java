@@ -118,6 +118,15 @@ public class RiderDispatchService {
     }
 
     @Transactional
+    public void cancelAvailableMarketplaceJob(String jobId) {
+        DeliveryJobRecord job = findForUpdate(jobId);
+        if (!"AVAILABLE".equals(job.getStatus())) {
+            throw new ApiException(409, "Only an unaccepted delivery can be cancelled by admin.");
+        }
+        job.setStatus("CANCELLED");
+    }
+
+    @Transactional
     public PartnerJob accept(String jobId, String riderId) {
         requireOnline(riderId);
         DeliveryJobRecord job = findForUpdate(jobId);

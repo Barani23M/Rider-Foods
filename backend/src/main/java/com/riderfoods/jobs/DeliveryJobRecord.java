@@ -83,6 +83,14 @@ public class DeliveryJobRecord {
         return status;
     }
 
+    public String getPlatform() { return platform; }
+    public String getRestaurant() { return restaurant; }
+    public String getCustomer() { return customer; }
+    public String getPickupAddress() { return pickupAddress; }
+    public String getDropAddress() { return dropAddress; }
+    public String getItems() { return items; }
+    public Instant getReceivedAt() { return receivedAt; }
+
     public int getPayout() {
         return payout;
     }

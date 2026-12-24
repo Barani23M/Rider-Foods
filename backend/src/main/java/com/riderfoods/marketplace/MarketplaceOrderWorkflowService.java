@@ -32,4 +32,16 @@ public class MarketplaceOrderWorkflowService {
         order.setStatus(status);
         return orders.save(order);
     }
+
+    @Transactional
+    public MarketplaceOrderRecord cancelUnassignedOrder(MarketplaceOrderRecord order) {
+        if (!"CONFIRMED".equals(order.getStatus())) {
+            throw new com.riderfoods.api.ApiException(409, "Only a confirmed, unassigned order can be cancelled.");
+        }
+        if (order.getRiderJobId() != null) {
+            riderDispatchService.cancelAvailableMarketplaceJob(order.getRiderJobId());
+        }
+        order.setStatus("CANCELLED");
+        return orders.save(order);
+    }
 }

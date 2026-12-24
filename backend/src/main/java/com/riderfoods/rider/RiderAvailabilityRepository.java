@@ -8,4 +8,8 @@ public interface RiderAvailabilityRepository extends JpaRepository<RiderAvailabi
     @Modifying
     @Query("update RiderAvailability availability set availability.online = false")
     int markAllOffline();
+
+    @Modifying
+    @Query("update RiderAvailability availability set availability.online = false where availability.riderId = :riderId")
+    int markRiderOffline(String riderId);
 }

@@ -9,4 +9,6 @@ public interface AccountSessionRepository extends JpaRepository<AccountSession, 
     Optional<AccountSession> findByTokenHashAndExpiresAtAfter(String tokenHash, Instant now);
 
     void deleteByTokenHash(String tokenHash);
+
+    void deleteByAccount_Id(String accountId);
 }

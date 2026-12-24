@@ -32,15 +32,18 @@ public class ManualVerificationController {
     private final AccountAuthService accountAuthService;
     private final ManualRiderVerificationService verificationService;
     private final ManualReviewAdminAuthService adminAuthService;
+    private final AdminControlService adminControlService;
 
     public ManualVerificationController(
         AccountAuthService accountAuthService,
         ManualRiderVerificationService verificationService,
-        ManualReviewAdminAuthService adminAuthService
+        ManualReviewAdminAuthService adminAuthService,
+        AdminControlService adminControlService
     ) {
         this.accountAuthService = accountAuthService;
         this.verificationService = verificationService;
         this.adminAuthService = adminAuthService;
+        this.adminControlService = adminControlService;
     }
 
     @GetMapping("/rider/verification")
@@ -80,6 +83,75 @@ public class ManualVerificationController {
     ) {
         adminAuthService.requireAdmin(token);
         return Map.of("authenticated", true);
+    }
+
+    @GetMapping("/admin/control/summary")
+    public ResponseEntity<AdminControlService.AdminSummary> adminSummary(
+        @CookieValue(name = ADMIN_SESSION_COOKIE, required = false) String token
+    ) {
+        adminAuthService.requireAdmin(token);
+        return noStore(adminControlService.summary());
+    }
+
+    @GetMapping("/admin/control/riders")
+    public ResponseEntity<List<AdminControlService.RiderRow>> riders(
+        @CookieValue(name = ADMIN_SESSION_COOKIE, required = false) String token
+    ) {
+        adminAuthService.requireAdmin(token);
+        return noStore(adminControlService.riders());
+    }
+
+    @GetMapping("/admin/control/customers")
+    public ResponseEntity<List<AdminControlService.CustomerRow>> customers(
+        @CookieValue(name = ADMIN_SESSION_COOKIE, required = false) String token
+    ) {
+        adminAuthService.requireAdmin(token);
+        return noStore(adminControlService.customers());
+    }
+
+    @PostMapping("/admin/control/accounts/{id}/enabled")
+    public AdminControlService.AccountState accountEnabled(
+        @CookieValue(name = ADMIN_SESSION_COOKIE, required = false) String token,
+        @PathVariable String id,
+        @RequestBody AccountEnabledRequest request
+    ) {
+        adminAuthService.requireAdmin(token);
+        return adminControlService.setAccountEnabled(id, request.enabled());
+    }
+
+    @GetMapping("/admin/control/orders")
+    public ResponseEntity<List<AdminControlService.OrderRow>> orders(
+        @CookieValue(name = ADMIN_SESSION_COOKIE, required = false) String token
+    ) {
+        adminAuthService.requireAdmin(token);
+        return noStore(adminControlService.orders());
+    }
+
+    @PostMapping("/admin/control/orders/{id}/cancel")
+    public AdminControlService.OrderRow cancelOrder(
+        @CookieValue(name = ADMIN_SESSION_COOKIE, required = false) String token,
+        @PathVariable String id
+    ) {
+        adminAuthService.requireAdmin(token);
+        return adminControlService.cancelOrder(id);
+    }
+
+    @GetMapping("/admin/control/restaurants")
+    public ResponseEntity<List<AdminControlService.RestaurantRow>> restaurants(
+        @CookieValue(name = ADMIN_SESSION_COOKIE, required = false) String token
+    ) {
+        adminAuthService.requireAdmin(token);
+        return noStore(adminControlService.restaurants());
+    }
+
+    @PostMapping("/admin/control/restaurants/{id}/availability")
+    public AdminControlService.RestaurantRow restaurantAvailability(
+        @CookieValue(name = ADMIN_SESSION_COOKIE, required = false) String token,
+        @PathVariable String id,
+        @RequestBody RestaurantAvailabilityRequest request
+    ) {
+        adminAuthService.requireAdmin(token);
+        return adminControlService.setRestaurantAvailability(id, request.open());
     }
 
     @PostMapping("/admin/manual-review/logout")
@@ -148,6 +220,12 @@ public class ManualVerificationController {
         return account;
     }
 
+    private static <T> ResponseEntity<T> noStore(T body) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
+    }
+
     public record AdminLoginRequest(String username, String password) {}
     public record ReviewDecisionRequest(String decision, boolean contactConfirmed, String rejectionReason) {}
+    public record AccountEnabledRequest(boolean enabled) {}
+    public record RestaurantAvailabilityRequest(boolean open) {}
 }

@@ -12,6 +12,8 @@ import java.util.Optional;
 public interface DeliveryJobRepository extends JpaRepository<DeliveryJobRecord, String> {
     List<DeliveryJobRecord> findByStatusOrderByReceivedAtDesc(String status);
 
+    List<DeliveryJobRecord> findAllByOrderByReceivedAtDesc();
+
     List<DeliveryJobRecord> findByAssignedRiderIdAndStatusOrderByReceivedAtDesc(String riderId, String status);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

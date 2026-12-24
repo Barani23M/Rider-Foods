@@ -41,6 +41,9 @@ public class UserAccount {
     @Column(name = "identity_status", length = 24, nullable = false)
     private IdentityStatus identityStatus;
 
+    @Column(name = "account_enabled", nullable = false)
+    private boolean accountEnabled = true;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -81,6 +84,14 @@ public class UserAccount {
 
     public IdentityStatus getIdentityStatus() {
         return identityStatus;
+    }
+
+    public boolean isAccountEnabled() {
+        return accountEnabled;
+    }
+
+    public void setAccountEnabled(boolean accountEnabled) {
+        this.accountEnabled = accountEnabled;
     }
 
     public void approveManualVerification() {
